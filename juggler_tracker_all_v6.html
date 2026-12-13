@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ジャグラー全9機種 複数台立ち回りトラッカー v6</title>
+<style>
+  :root {
+    --bg: #090a0d;
+    --card: #14161f;
+    --card2: #1d202c;
+    --border: #2a2e3d;
+    --text: #f3f4f8;
+    --sub: #9499ad;
+    --accent: #f5b942;
+    --blue: #3b82f6;
+    --red: #ef4444;
+    --green: #10b981;
+    --cyan: #06b6d4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0 0 88px 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+
+  /* Sticky Multi-Machine Slot Bar */
+  .slot-bar {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(9,10,13,0.96); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+  }
+  .slot-bar::-webkit-scrollbar { display: none; }
+  .slot-tab {
+    flex: 0 0 auto; background: var(--card2); border: 1px solid var(--border);
+    color: var(--sub); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .slot-tab.active { background: var(--accent); color: #111; border-color: var(--accent); }
+  .slot-add {
+    flex: 0 0 auto; background: transparent; border: 1px dashed var(--accent);
+    color: var(--accent); border-radius: 999px;
+    padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .slot-summary-btn {
+    margin-left: auto; flex: 0 0 auto; background: #262a3a; border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+
+  .container { max-width: 540px; margin: 0 auto; padding: 10px 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px; margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 700; color: var(--sub);
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .machine-row { display: flex; gap: 8px; align-items: center; }
+  .machine-select {
+    flex: 1; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 10px; font-size: 14px; font-weight: 700;
+  }
+  .machine-no {
+    width: 88px; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 8px; font-size: 14px; text-align: center;
+  }
+
+  /* Start Mode Choice */
+  .start-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice-btn {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 8px; text-align: center;
+    font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+  .choice-btn.primary { border-color: var(--blue); color: #93c5fd; }
+  .choice-btn.mid { border-color: var(--accent); color: var(--accent); }
+
+  .mid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .field label { display: block; font-size: 11px; color: var(--sub); margin-bottom: 3px; }
+  .field input {
+    width: 100%; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px; font-size: 15px; font-weight: 700; text-align: right;
+  }
+  .quick-chips { display: flex; gap: 4px; margin-top: 4px; }
+  .chip {
+    flex: 1; background: #262a3a; border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 0; font-size: 11px; text-align: center; cursor: pointer;
+  }
+
+  /* Game Counter */
+  .g-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    text-align: center; margin-bottom: 10px;
+  }
+  .g-box {
+    background: var(--card2); border-radius: 10px; padding: 8px 4px; border: 1px solid var(--border);
+  }
+  .g-box .lbl { font-size: 10px; color: var(--sub); }
+  .g-box .val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+  .g-box .subv { font-size: 10px; color: var(--sub); }
+
+  .g-btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .g-btn {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 0; font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .g-btn:active { transform: scale(0.95); background: #2d3244; }
+  .g-btn.undo { color: #fca5a5; border-color: #7f1d1d; font-size: 11px; }
+
+  /* Koyaku & Bonus Buttons */
+  .koyaku-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .k-btn {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 11px 12px; text-align: left;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  }
+  .k-btn:active { transform: scale(0.97); }
+  .k-btn.wide { grid-column: span 2; padding: 14px 16px; }
+  .k-btn.grape { border-left: 5px solid var(--green); background: linear-gradient(135deg, #13241e, #1d202c); }
+  .k-btn.cherry { border-left: 4px solid var(--red); }
+  .k-btn.special { border-left: 4px solid var(--cyan); }
+  .k-btn.big { border-left: 4px solid #f43f5e; background: linear-gradient(135deg, #271622, #1d202c); }
+  .k-btn.reg { border-left: 4px solid var(--blue); background: linear-gradient(135deg, #161f30, #1d202c); }
+  .k-name { font-size: 13px; font-weight: 700; }
+  .k-btn.wide .k-name { font-size: 15px; }
+  .k-rate { font-size: 12px; margin-top: 2px; font-weight: 700; }
+  .k-cnt { font-size: 22px; font-weight: 900; }
+  .k-btn.wide .k-cnt { font-size: 26px; }
+
+  .rate-good { color: #34d399; }
+  .rate-mid { color: #fbbf24; }
+  .rate-bad { color: #f87171; }
+  .rate-neutral { color: var(--sub); }
+
+  /* Quick Invest Strip */
+  .invest-strip {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; margin-top: 8px;
+  }
+  .inv-btns { display: flex; gap: 4px; }
+  .inv-chip {
+    background: #282c3d; border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+
+  .badge-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .stat-pill {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 8px; font-size: 11px; font-weight: 700;
+  }
+
+  /* High Setting Highlight Box */
+  .high-set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .hs-box {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; text-align: center;
+  }
+  .hs-box .lbl { font-size: 11px; color: var(--sub); }
+  .hs-box .val { font-size: 18px; font-weight: 900; margin-top: 2px; }
+
+  /* Setting Bar Chart */
+  .set-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .set-lbl { width: 44px; font-size: 12px; font-weight: 800; }
+  .set-track { flex: 1; height: 16px; background: var(--card2); border-radius: 8px; overflow: hidden; }
+  .set-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--accent)); transition: width 0.25s; }
+  .set-fill.high { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+  .set-pct { width: 48px; text-align: right; font-size: 12px; font-weight: 800; }
+
+  /* Spec Table */
+  table.spec-tbl { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+  table.spec-tbl th, table.spec-tbl td { border-bottom: 1px solid var(--border); padding: 6px 2px; }
+  table.spec-tbl th { color: var(--sub); font-weight: 700; }
+  table.spec-tbl td.actual { color: var(--accent); font-weight: 800; }
+
+  /* History List */
+  .slump-box { background: var(--card2); border-radius: 10px; padding: 8px; margin-top: 6px; }
+  .hist-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .hist-del {
+    background: #31181c; color: #fca5a5; border: 1px solid #7f1d1d;
+    border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+  }
+
+  /* Buttons */
+  .btn-full {
+    width: 100%; border: none; border-radius: 12px;
+    padding: 13px; font-size: 14px; font-weight: 800;
+    cursor: pointer; margin-bottom: 8px; display: block; text-align: center;
+  }
+  .btn-gold { background: var(--accent); color: #111; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-dark { background: var(--card2); border: 1px solid var(--border); color: var(--text); }
+  .btn-danger { background: #3b1519; border: 1px solid #7f1d1d; color: #fca5a5; }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    background: rgba(18,20,28,0.96); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+  .nav-btn {
+    background: none; border: none; color: var(--sub);
+    font-size: 11px; font-weight: 700; padding: 4px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-ico { font-size: 18px; }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+    z-index: 60; display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-sheet {
+    background: var(--card); border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0; width: 100%; max-width: 540px;
+    max-height: 85vh; overflow-y: auto; padding: 16px;
+  }
+  .toast {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+    background: var(--green); color: #052e16; font-weight: 800;
+    padding: 8px 16px; border-radius: 999px; font-size: 12px;
+    z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast">コピーしました</div>
+
+<!-- Top Multi-Machine Slot Bar (Pre-populated for static & JS rendering) -->
+<div class="slot-bar" id="slotBar">
+  <button class="slot-tab active" data-action="select-slot" data-idx="0">1台目: マイV</button>
+  <button class="slot-add" data-action="add-slot">＋ 台追加</button>
+  <button class="slot-summary-btn" data-action="open-all-summary">📅 全台</button>
+</div>
+
+<div class="container">
+  <!-- Browser Notice Banner (Automatically hidden once JS runs) -->
+  <div id="jsNoticeBanner" class="card" style="border-color:var(--accent);background:#1f1c14;font-size:12px">
+    <strong style="color:var(--accent)">💡 Safari / Chrome で開いて「ホーム画面に追加」してください</strong><br>
+    <span style="color:var(--sub)">※簡易プレビュー画面ではボタン操作が制限されます。右上の共有ボタンからSafari/Chromeで開くと全機能が動作します。</span>
+  </div>
+
+  <!-- TAB 1: COUNTER -->
+  <div id="tab-counter">
+    <div class="card">
+      <div class="machine-row">
+        <select id="machineSelect" class="machine-select" data-action="change-machine">
+          <option value="myjug5" selected>マイジャグラーV</option>
+          <option value="imjug">アイムジャグラーEX</option>
+          <option value="neoim">ネオアイムジャグラーEX</option>
+          <option value="gogo3">ゴーゴージャグラー3</option>
+          <option value="funky2">ファンキージャグラー2</option>
+          <option value="happy8">ハッピージャグラーVⅢ</option>
+          <option value="girls">ジャグラーガールズSS</option>
+          <option value="mrjug">ミスタージャグラー</option>
+          <option value="ultra">ウルトラミラクルジャグラー</option>
+        </select>
+        <input type="text" id="machineNo" class="machine-no" placeholder="台番" data-action="change-no">
+      </div>
+    </div>
+
+    <!-- Start Mode Setup Card (Pre-populated) -->
+    <div class="card" id="startSetupCard">
+      <div class="card-title"><span>打ち始めの条件を選択</span></div>
+      <div class="start-choice">
+        <button class="choice-btn primary" data-action="set-start-mode" data-mode="zero">🆕 0Gからスタート<br><span style="font-size:10px;font-weight:400;color:var(--sub)">朝イチ・リセット台</span></button>
+        <button class="choice-btn mid" data-action="set-start-mode" data-mode="mid">🎯 途中からスタート<br><span style="font-size:10px;font-weight:400;color:var(--sub)">前任者データ分離</span></button>
+      </div>
+    </div>
+
+    <!-- Game Count Card -->
+    <div class="card">
+      <div class="card-title">
+        <span>ゲーム数カウンター</span>
+        <button class="chip" style="flex:none;padding:3px 8px" data-action="open-sync-g">🔄 G数直接同期</button>
+      </div>
+      <div class="g-grid">
+        <div class="g-box">
+          <div class="lbl">個人G数(小役分母)</div>
+          <div class="val" id="dispPersonalG" style="color:var(--green)">0G</div>
+          <div class="subv" id="dispStartGSub">開始ハマり: 0G</div>
+        </div>
+        <div class="g-box">
+          <div class="lbl">現在ハマりG数</div>
+          <div class="val" id="dispCurrentG">0G</div>
+          <div class="subv">ボーナス間</div>
+        </div>
+        <div class="g-box">
+          <div class="lbl">台総G数(BR分母)</div>
+          <div class="val" id="dispTotalG" style="color:var(--accent)">0G</div>
+          <div class="subv" id="dispPrevGSub">前任総G: 0G</div>
+        </div>
+      </div>
+      <div class="g-btns">
+        <button class="g-btn" data-action="add-g" data-val="1">+1</button>
+        <button class="g-btn" data-action="add-g" data-val="5">+5</button>
+        <button class="g-btn" data-action="add-g" data-val="10">+10</button>
+        <button class="g-btn" data-action="add-g" data-val="50">+50</button>
+        <button class="g-btn" data-action="add-g" data-val="100">+100</button>
+        <button class="g-btn undo" data-action="undo-g">↩ 戻す</button>
+      </div>
+    </div>
+
+    <!-- Koyaku & Bonus Buttons (Pre-populated) -->
+    <div class="card">
+      <div class="card-title">
+        <span>小役・ボーナスカウント</span>
+        <button class="chip" style="padding:3px 8px;flex:none" data-action="undo-event">直前取消</button>
+      </div>
+      <div class="koyaku-grid" id="koyakuGrid">
+        <button class="k-btn grape wide" data-action="add-event" data-type="grape">
+          <div><div class="k-name">🍇 ぶどう（小役メイン）</div><div class="k-rate rate-neutral">1/---</div></div>
+          <div class="k-cnt">0</div>
+        </button>
+        <button class="k-btn big" data-action="add-event" data-type="big">
+          <div><div class="k-name">7️⃣ BIG</div><div class="k-rate rate-neutral">1/---</div></div>
+          <div class="k-cnt">0</div>
+        </button>
+        <button class="k-btn cherry" data-action="add-event" data-type="cherry">
+          <div><div class="k-name">🍒 チェリー</div><div class="k-rate rate-neutral">1/---</div></div>
+          <div class="k-cnt">0</div>
+        </button>
+        <button class="k-btn reg" data-action="add-event" data-type="solo_reg">
+          <div><div class="k-name">🅱️ 単独REG</div><div class="k-rate rate-neutral">1/---</div></div>
+          <div class="k-cnt">0</div>
+        </button>
+        <button class="k-btn reg" data-action="add-event" data-type="cherry_reg">
+          <div><div class="k-name">🍒REG重複</div><div class="k-rate rate-neutral">1/---</div></div>
+          <div class="k-cnt">0</div>
+        </button>
+        <button class="k-btn special" data-action="add-event" data-type="special">
+          <div><div class="k-name">🍒 中段チェリー</div><div class="k-rate rate-neutral">1/---</div></div>
+          <div class="k-cnt">0</div>
+        </button>
+      </div>
+
+      <!-- Quick Invest Bar -->
+      <div class="invest-strip">
+        <div style="font-size:12px">現在投資: <strong id="dispQuickInvest" style="color:#f87171;font-size:14px">¥0</strong></div>
+        <div class="inv-btns">
+          <button class="inv-chip" data-action="bump-invest" data-val="1000">+1k</button>
+          <button class="inv-chip" data-action="bump-invest" data-val="5000">+5k</button>
+          <button class="inv-chip" data-action="bump-invest" data-val="10000">+10k</button>
+          <button class="inv-chip" data-action="bump-invest" data-val="-1000">-1k</button>
+        </div>
+      </div>
+
+      <div class="badge-bar" id="summaryBadges">
+        <div class="stat-pill">合算: <span class="rate-neutral">1/---</span> (0回)</div>
+        <div class="stat-pill">REG: <span class="rate-neutral">1/---</span> (0回)</div>
+        <div class="stat-pill">設4+: <span style="color:var(--accent)">50%</span></div>
+      </div>
+    </div>
+
+    <button class="btn-full btn-dark" data-action="add-slot">➡️ この台をヤメて次の台へ移動（台追加）</button>
+  </div>
+
+  <!-- TAB 2: HISTORY -->
+  <div id="tab-history" class="hidden">
+    <div class="card">
+      <div class="card-title">
+        <span>推定差枚推移ミニスランプ</span>
+        <span id="estCoinsLbl" style="color:var(--accent)">0枚</span>
+      </div>
+      <div class="slump-box" id="slumpGraphBox"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <span>実戦タイムライン履歴</span>
+        <span id="histCountLbl">0件</span>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SETTING & EXPORT -->
+  <div id="tab-setting" class="hidden">
+    <div class="card">
+      <div class="card-title">
+        <span>リアルタイム設定推測（ベイズ推定）</span>
+        <span id="topSettingBadge" style="color:var(--accent)">均等</span>
+      </div>
+      <div class="high-set-grid">
+        <div class="hs-box">
+          <div class="lbl">設定4以上 期待度</div>
+          <div class="val" id="prob4Plus" style="color:var(--accent)">50.0%</div>
+        </div>
+        <div class="hs-box">
+          <div class="lbl">設定5・6 期待度</div>
+          <div class="val" id="prob5Plus" style="color:#f87171">33.3%</div>
+        </div>
+      </div>
+      <div id="settingBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>実戦値 vs 設定1〜6完全解析値</span></div>
+      <div style="overflow-x:auto">
+        <table class="spec-tbl" id="specTable"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>投資・回収＆収支カレンダー連携</span></div>
+      <div class="mid-form" style="margin-top:0;margin-bottom:8px">
+        <div class="field">
+          <label>実戦日</label>
+          <input type="date" id="playDate" data-action="change-money" style="text-align:left;font-size:13px">
+        </div>
+        <div class="field">
+          <label>店舗名（任意）</label>
+          <input type="text" id="hallName" placeholder="例: ○○店" data-action="change-money" style="text-align:left;font-size:13px">
+        </div>
+        <div class="field">
+          <label>投資金額（円）</label>
+          <input type="number" id="investYen" step="1000" placeholder="0" data-action="change-money">
+        </div>
+        <div class="field">
+          <label>回収枚数（枚）</label>
+          <input type="number" id="recoverCoins" placeholder="0" data-action="change-money">
+        </div>
+        <div class="field">
+          <label>交換率（枚/100円）</label>
+          <input type="number" id="exchangeRate" step="0.1" value="5.0" data-action="change-money">
+        </div>
+        <div class="field">
+          <label>収支差額（自動計算）</label>
+          <input type="text" id="diffDisplay" readonly style="color:var(--accent)">
+        </div>
+      </div>
+
+      <button class="btn-full btn-gold" data-action="copy-single-json">📋 この台（1台分）のJSONをコピー</button>
+      <button class="btn-full btn-blue" data-action="copy-all-json">📦 本日の全台JSON配列をコピー</button>
+      <button class="btn-full btn-green" data-action="share-all-json">📤 LINE・メモ帳等へ直接共有（OS共有）</button>
+      <button class="btn-full btn-dark" data-action="copy-text-memo">📝 実践メモテキストをコピー</button>
+
+      <div id="jsonFallbackBox" class="hidden" style="margin-top:8px">
+        <div style="font-size:11px;color:var(--sub);margin-bottom:4px">手動コピー用テキスト（長押しで全選択コピー）：</div>
+        <textarea id="jsonFallbackArea" rows="4" style="width:100%;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:11px" readonly></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>データ管理</span></div>
+      <button class="btn-full btn-dark" data-action="remove-current-slot">🗑️ この台タブを削除する</button>
+      <button class="btn-full btn-danger" data-action="reset-all-slots">⚠️ 全台データを初期化（新しい1日）</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync Current Game Modal -->
+<div class="modal-bg" id="syncGModal">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong style="font-size:16px">🔄 データカウンター現在G数と同期</strong>
+      <button class="chip" style="padding:6px 12px;flex:none" data-action="close-sync-g">閉じる</button>
+    </div>
+    <p style="font-size:12px;color:var(--sub);margin-top:0">数え忘れたゲーム数がある場合、現在のデータカウンターの「ボーナス間ハマりG数」を入力すると差分が自動で個人G数に加算されます。</p>
+    <div class="field" style="margin-bottom:12px">
+      <label>現在のボーナス間ハマりG数（データカウンター表示）</label>
+      <input type="number" id="inSyncCurrentG" placeholder="0" style="font-size:18px;padding:10px">
+    </div>
+    <button class="btn-full btn-gold" data-action="apply-sync-g">このG数に同期する</button>
+  </div>
+</div>
+
+<!-- All Machines Summary Modal -->
+<div class="modal-bg" id="allSummaryModal">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong style="font-size:16px">📅 本日の全台トータル集計</strong>
+      <button class="chip" style="padding:6px 12px;flex:none" data-action="close-modal">閉じる</button>
+    </div>
+    <div id="allSummaryBody"></div>
+    <button class="btn-full btn-blue" style="margin-top:12px" data-action="copy-all-json">📦 本日の全台JSON配列をコピー</button>
+    <button class="btn-full btn-green" data-action="share-all-json">📤 全台データをOS共有で送る</button>
+  </div>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-action="switch-tab" data-tab="counter">
+    <span class="nav-ico">🎰</span><span>カウンター</span>
+  </button>
+  <button class="nav-btn" data-action="switch-tab" data-tab="history">
+    <span class="nav-ico">📜</span><span>履歴・スランプ</span>
+  </button>
+  <button class="nav-btn" data-action="switch-tab" data-tab="setting">
+    <span class="nav-ico">📊</span><span>設定判別・連携</span>
+  </button>
+</nav>
+
+<script>
+const MACHINES = {
+  myjug5: {
+    name: "マイジャグラーV",
+    bigCoins: 240, regCoins: 96,
+    big: [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg: [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    total: [163.8, 159.1, 148.6, 135.4, 126.8, 114.6],
+    grape: [5.90, 5.85, 5.80, 5.78, 5.76, 5.66],
+    soloReg: [585.1, 555.4, 474.9, 404.5, 376.6, 315.1],
+    cherryReg: [1365.3, 1260.3, 1149.8, 1024.0, 936.2, 840.2],
+    cherry: [38.1, 38.1, 38.1, 37.0, 36.6, 35.6],
+    special: { key: "mid_cherry", label: "🍒 中段チェリー", rates: [3276.8, 3276.8, 3276.8, 3276.8, 3276.8, 3276.8] }
+  },
+  imjug: {
+    name: "アイムジャグラーEX",
+    bigCoins: 252, regCoins: 96,
+    big: [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
+    reg: [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
+    total: [168.5, 161.0, 148.6, 142.2, 128.5, 127.5],
+    grape: [6.02, 6.02, 6.02, 6.02, 6.02, 5.78],
+    soloReg: [630.2, 574.9, 474.9, 448.9, 364.1, 364.1],
+    cherryReg: [1456.4, 1310.7, 1092.3, 1057.0, 851.1, 851.1],
+    cherry: [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    special: null
+  },
+  neoim: {
+    name: "ネオアイムジャグラーEX",
+    bigCoins: 252, regCoins: 96,
+    big: [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
+    reg: [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
+    total: [168.5, 161.0, 148.6, 142.2, 128.5, 127.5],
+    grape: [6.02, 6.02, 6.02, 6.02, 6.02, 5.78],
+    soloReg: [630.2, 574.9, 474.9, 448.9, 364.1, 364.1],
+    cherryReg: [1456.4, 1310.7, 1092.3, 1057.0, 851.1, 851.1],
+    cherry: [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    special: null
+  },
+  gogo3: {
+    name: "ゴーゴージャグラー3",
+    bigCoins: 240, regCoins: 96,
+    big: [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
+    reg: [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
+    total: [149.6, 145.3, 139.7, 130.5, 123.7, 117.4],
+    grape: [6.25, 6.20, 6.15, 6.07, 6.00, 5.92],
+    soloReg: [504.1, 474.9, 436.9, 381.0, 348.6, 331.0],
+    cherryReg: [1191.6, 1110.8, 1024.0, 910.2, 851.1, 809.1],
+    cherry: [36.4, 36.2, 36.0, 35.8, 35.6, 35.4],
+    special: null
+  },
+  funky2: {
+    name: "ファンキージャグラー2",
+    bigCoins: 240, regCoins: 96,
+    big: [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
+    reg: [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
+    total: [165.9, 158.3, 150.7, 140.6, 133.2, 119.6],
+    grape: [5.94, 5.92, 5.88, 5.83, 5.75, 5.66],
+    soloReg: [630.2, 585.1, 520.1, 455.1, 420.1, 364.1],
+    cherryReg: [1456.4, 1337.5, 1236.5, 1110.8, 1040.3, 936.2],
+    cherry: [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    special: { key: "mid_cherry", label: "🍒 中段チェリー", rates: [3276.8, 3276.8, 3276.8, 3276.8, 3276.8, 3276.8] }
+  },
+  happy8: {
+    name: "ハッピージャグラーVⅢ",
+    bigCoins: 240, regCoins: 96,
+    big: [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
+    reg: [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
+    total: [161.8, 154.9, 146.9, 137.7, 127.5, 120.0],
+    grape: [6.04, 6.01, 5.98, 5.84, 5.81, 5.79],
+    soloReg: [574.9, 520.1, 474.9, 431.2, 390.1, 364.1],
+    cherryReg: [1285.0, 1191.6, 1110.8, 993.0, 910.2, 862.3],
+    cherry: [58.0, 57.5, 57.0, 56.5, 56.0, 55.5],
+    special: { key: "clown_bell", label: "🤡 ピエロ/ベル", rates: [655.4, 655.4, 655.4, 655.4, 655.4, 655.4] }
+  },
+  girls: {
+    name: "ジャグラーガールズSS",
+    bigCoins: 240, regCoins: 96,
+    big: [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
+    reg: [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
+    total: [159.1, 152.8, 142.8, 132.4, 128.0, 119.2],
+    grape: [5.98, 5.96, 5.94, 5.88, 5.84, 5.80],
+    soloReg: [546.1, 496.5, 448.9, 399.6, 385.5, 356.2],
+    cherryReg: [1260.3, 1191.6, 1074.4, 950.0, 910.2, 862.3],
+    cherry: [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    special: null
+  },
+  mrjug: {
+    name: "ミスタージャグラー",
+    bigCoins: 240, regCoins: 96,
+    big: [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
+    reg: [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
+    total: [156.4, 152.4, 145.9, 134.3, 124.4, 118.7],
+    grape: [6.29, 6.22, 6.15, 6.09, 6.02, 5.96],
+    soloReg: [537.2, 504.1, 468.1, 409.6, 360.1, 331.0],
+    cherryReg: [1236.5, 1191.6, 1130.0, 1008.2, 897.8, 840.2],
+    cherry: [38.5, 38.2, 37.9, 37.6, 37.3, 37.0],
+    special: { key: "clown_bell", label: "🔔 ピエロ/ベル", rates: [512.0, 504.1, 496.5, 489.1, 481.9, 474.9] }
+  },
+  ultra: {
+    name: "ウルトラミラクルジャグラー",
+    bigCoins: 240, regCoins: 96,
+    big: [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
+    reg: [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
+    total: [164.3, 158.3, 148.0, 138.6, 130.8, 121.6],
+    grape: [5.93, 5.91, 5.88, 5.83, 5.77, 5.70],
+    soloReg: [606.8, 565.0, 496.5, 455.1, 420.1, 390.1],
+    cherryReg: [1424.7, 1394.4, 1191.6, 1110.8, 1024.0, 963.8],
+    cherry: [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    special: null
+  }
+};
+
+const memStore = {};
+const safeStorage = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return memStore[k] || null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { memStore[k] = v; } }
+};
+
+const STORAGE_KEY = "juggler_tracker_v6_state";
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+function createEmptySlot() {
+  return {
+    id: "slot_" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+    machineKey: "myjug5",
+    machineNo: "",
+    startMode: "unset",
+    editingStart: false,
+    prevTotalG: 0,
+    startHitG: 0,
+    prevBig: 0,
+    prevReg: 0,
+    personalG: 0,
+    currentG: 0,
+    gUndoStack: [],
+    events: [],
+    date: todayStr(),
+    hallName: "",
+    investYen: 0,
+    recoverCoins: 0,
+    exchangeRate: 5.0
+  };
+}
+
+let state = { activeTab: "counter", activeSlotIdx: 0, slots: [createEmptySlot()] };
+
+function loadState() {
+  const raw = safeStorage.get(STORAGE_KEY) || safeStorage.get("juggler_tracker_v5_state") || safeStorage.get("juggler_tracker_v4_full_state");
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.slots) && parsed.slots.length > 0) state = parsed;
+    } catch (e) {}
+  }
+}
+
+function saveState() { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); }
+function curSlot() {
+  if (state.activeSlotIdx >= state.slots.length) state.activeSlotIdx = 0;
+  return state.slots[state.activeSlotIdx];
+}
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function rateColorClass(g, cnt, specArr) {
+  if (!cnt || !g || !specArr) return "rate-neutral";
+  const act = g / cnt;
+  if (act <= specArr[4]) return "rate-good";
+  if (act <= specArr[2]) return "rate-mid";
+  return "rate-bad";
+}
+
+function calcStats(slot) {
+  let grape = 0, cherry = 0, myBig = 0, soloReg = 0, cherryReg = 0, specialCnt = 0;
+  slot.events.forEach(ev => {
+    if (ev.type === "grape") grape++;
+    else if (ev.type === "cherry") cherry++;
+    else if (ev.type === "big") myBig++;
+    else if (ev.type === "solo_reg") soloReg++;
+    else if (ev.type === "cherry_reg") cherryReg++;
+    else if (ev.type === "special") specialCnt++;
+  });
+  const myReg = soloReg + cherryReg;
+  const totalBig = (slot.startMode === "mid" ? slot.prevBig : 0) + myBig;
+  const totalReg = (slot.startMode === "mid" ? slot.prevReg : 0) + myReg;
+  const totalBonus = totalBig + totalReg;
+  const prevG = (slot.startMode === "mid" ? slot.prevTotalG : 0);
+  const totalG = prevG + slot.personalG;
+
+  const fmtRate = (g, cnt) => (cnt > 0 && g > 0) ? "1/" + (g / cnt).toFixed(1) : "1/---";
+  const m = MACHINES[slot.machineKey] || MACHINES.myjug5;
+
+  const logLikes = [0, 0, 0, 0, 0, 0];
+  for (let s = 0; s < 6; s++) {
+    if (totalG > 0) {
+      const pBig = 1 / m.big[s];
+      logLikes[s] += totalBig * Math.log(pBig) + Math.max(0, totalG - totalBig) * Math.log(1 - pBig);
+      const pReg = 1 / m.reg[s];
+      logLikes[s] += totalReg * Math.log(pReg) + Math.max(0, totalG - totalReg) * Math.log(1 - pReg);
+    }
+    if (slot.personalG > 0) {
+      const pGrape = 1 / m.grape[s];
+      logLikes[s] += grape * Math.log(pGrape) + Math.max(0, slot.personalG - grape) * Math.log(1 - pGrape);
+      const pCherry = 1 / m.cherry[s];
+      logLikes[s] += cherry * Math.log(pCherry) + Math.max(0, slot.personalG - cherry) * Math.log(1 - pCherry);
+      if (soloReg > 0) {
+        const pSR = 1 / m.soloReg[s];
+        logLikes[s] += soloReg * Math.log(pSR) + Math.max(0, slot.personalG - soloReg) * Math.log(1 - pSR);
+      }
+      if (cherryReg > 0) {
+        const pCR = 1 / m.cherryReg[s];
+        logLikes[s] += cherryReg * Math.log(pCR) + Math.max(0, slot.personalG - cherryReg) * Math.log(1 - pCR);
+      }
+    }
+  }
+  const maxLL = Math.max(...logLikes);
+  const exps = logLikes.map(ll => Math.exp(ll - maxLL));
+  const sumExp = exps.reduce((a, b) => a + b, 0);
+  const probs = exps.map(e => (e / sumExp) * 100);
+  let topIdx = 0;
+  probs.forEach((p, idx) => { if (p > probs[topIdx]) topIdx = idx; });
+
+  const prob4Plus = probs[3] + probs[4] + probs[5];
+  const prob5Plus = probs[4] + probs[5];
+
+  const recoverYen = Math.round((Number(slot.recoverCoins) || 0) * (100 / (Number(slot.exchangeRate) || 5.0)));
+  const investYen = Number(slot.investYen) || 0;
+  const diffYen = recoverYen - investYen;
+  const estNetCoins = Math.round(myBig * m.bigCoins + myReg * m.regCoins + grape * 8 + cherry * 2 - slot.personalG * 3);
+
+  return {
+    grape, cherry, myBig, soloReg, cherryReg, myReg, specialCnt,
+    totalBig, totalReg, totalBonus, prevG, totalG, personalG: slot.personalG,
+    bigRate: fmtRate(totalG, totalBig),
+    regRate: fmtRate(totalG, totalReg),
+    combinedRate: fmtRate(totalG, totalBonus),
+    grapeRate: fmtRate(slot.personalG, grape),
+    cherryRate: fmtRate(slot.personalG, cherry),
+    soloRegRate: fmtRate(slot.personalG, soloReg),
+    cherryRegRate: fmtRate(slot.personalG, cherryReg),
+    specialRate: fmtRate(slot.personalG, specialCnt),
+    probs, prob4Plus, prob5Plus,
+    topSetting: `設定${topIdx + 1}濃厚 (${probs[topIdx].toFixed(1)}%)`,
+    investYen, recoverYen, diffYen, estNetCoins
+  };
+}
+
+function renderSlotBar() {
+  const bar = document.getElementById("slotBar");
+  let html = "";
+  state.slots.forEach((s, idx) => {
+    const mName = (MACHINES[s.machineKey]?.name || "ジャグラー").replace("ジャグラー", "");
+    const noStr = s.machineNo ? ` #${s.machineNo}` : "";
+    const active = idx === state.activeSlotIdx ? "active" : "";
+    html += `<button class="slot-tab ${active}" data-action="select-slot" data-idx="${idx}">${idx + 1}台目: ${mName}${noStr}</button>`;
+  });
+  html += `<button class="slot-add" data-action="add-slot">＋ 台追加</button>`;
+  html += `<button class="slot-summary-btn" data-action="open-all-summary">📅 全台</button>`;
+  bar.innerHTML = html;
+}
+
+function renderStartSetup() {
+  const s = curSlot();
+  const card = document.getElementById("startSetupCard");
+  if (s.startMode === "unset") {
+    card.innerHTML = `
+      <div class="card-title"><span>打ち始めの条件を選択</span></div>
+      <div class="start-choice">
+        <button class="choice-btn primary" data-action="set-start-mode" data-mode="zero">🆕 0Gからスタート<br><span style="font-size:10px;font-weight:400;color:var(--sub)">朝イチ・リセット台</span></button>
+        <button class="choice-btn mid" data-action="set-start-mode" data-mode="mid">🎯 途中からスタート<br><span style="font-size:10px;font-weight:400;color:var(--sub)">前任者データ分離</span></button>
+      </div>
+    `;
+  } else if (s.startMode === "zero") {
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:12px;font-weight:700;color:#93c5fd">🆕 0Gスタート（朝イチ設定）</span>
+        <button class="chip" style="flex:none;padding:4px 10px" data-action="set-start-mode" data-mode="mid">途中打ちへ変更</button>
+      </div>
+    `;
+  } else {
+    if (!s.editingStart && (s.prevTotalG > 0 || s.prevBig > 0 || s.prevReg > 0 || s.startHitG > 0)) {
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-size:12px">
+            <strong style="color:var(--accent)">🎯 途中打ち設定中</strong><br>
+            <span style="color:var(--sub)">前任総G: ${s.prevTotalG}G / 開始ハマり: ${s.startHitG}G / 前任B:${s.prevBig} R:${s.prevReg}</span>
+          </div>
+          <div style="display:flex;gap:4px">
+            <button class="chip" style="flex:none;padding:5px 8px" data-action="toggle-edit-start">修正</button>
+            <button class="chip" style="flex:none;padding:5px 8px" data-action="set-start-mode" data-mode="zero">0Gへ</button>
+          </div>
+        </div>
+      `;
+    } else {
+      card.innerHTML = `
+        <div class="card-title">
+          <span style="color:var(--accent)">🎯 途中打ち条件（データカウンター通りに入力）</span>
+          <button class="chip" style="flex:none;padding:3px 8px" data-action="set-start-mode" data-mode="zero">0Gへ戻す</button>
+        </div>
+        <div class="mid-form">
+          <div class="field">
+            <label>① 前任者の総G数</label>
+            <input type="number" id="inPrevTotalG" value="${s.prevTotalG || ''}" placeholder="0">
+            <div class="quick-chips">
+              <button class="chip" data-action="bump-start" data-field="prevTotalG" data-val="100">+100</button>
+              <button class="chip" data-action="bump-start" data-field="prevTotalG" data-val="500">+500</button>
+              <button class="chip" data-action="bump-start" data-field="prevTotalG" data-val="1000">+1000</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>② 現在の打ち始めG数</label>
+            <input type="number" id="inStartHitG" value="${s.startHitG || ''}" placeholder="0">
+            <div class="quick-chips">
+              <button class="chip" data-action="bump-start" data-field="startHitG" data-val="10">+10</button>
+              <button class="chip" data-action="bump-start" data-field="startHitG" data-val="50">+50</button>
+              <button class="chip" data-action="bump-start" data-field="startHitG" data-val="100">+100</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>③ 前任者のBIG回数</label>
+            <input type="number" id="inPrevBig" value="${s.prevBig || ''}" placeholder="0">
+          </div>
+          <div class="field">
+            <label>④ 前任者のREG回数</label>
+            <input type="number" id="inPrevReg" value="${s.prevReg || ''}" placeholder="0">
+          </div>
+        </div>
+        <button class="btn-full btn-gold" style="margin-top:10px;margin-bottom:0;padding:10px" data-action="apply-mid-start">この条件で開始する</button>
+      `;
+    }
+  }
+}
+
+function renderCounter() {
+  const s = curSlot();
+  const st = calcStats(s);
+  const m = MACHINES[s.machineKey] || MACHINES.myjug5;
+
+  const sel = document.getElementById("machineSelect");
+  sel.value = s.machineKey;
+  document.getElementById("machineNo").value = s.machineNo || "";
+
+  renderStartSetup();
+
+  document.getElementById("dispPersonalG").textContent = st.personalG + "G";
+  document.getElementById("dispStartGSub").textContent = `開始ハマり: ${s.startHitG}G`;
+  document.getElementById("dispCurrentG").textContent = s.currentG + "G";
+  document.getElementById("dispTotalG").textContent = st.totalG + "G";
+  document.getElementById("dispPrevGSub").textContent = `前任総G: ${st.prevG}G`;
+
+  const btns = [
+    { type: "grape", name: "🍇 ぶどう（小役メイン）", rate: st.grapeRate, cnt: st.grape, cls: "grape wide", color: rateColorClass(st.personalG, st.grape, m.grape) },
+    { type: "big", name: "7️⃣ BIG", rate: st.bigRate, cnt: st.totalBig, cls: "big", color: rateColorClass(st.totalG, st.totalBig, m.big) },
+    { type: "cherry", name: "🍒 チェリー", rate: st.cherryRate, cnt: st.cherry, cls: "cherry", color: rateColorClass(st.personalG, st.cherry, m.cherry) },
+    { type: "solo_reg", name: "🅱️ 単独REG", rate: st.soloRegRate, cnt: st.soloReg, cls: "reg", color: rateColorClass(st.personalG, st.soloReg, m.soloReg) },
+    { type: "cherry_reg", name: "🍒REG重複", rate: st.cherryRegRate, cnt: st.cherryReg, cls: "reg", color: rateColorClass(st.personalG, st.cherryReg, m.cherryReg) }
+  ];
+  if (m.special) {
+    btns.push({
+      type: "special", name: m.special.label, rate: st.specialRate, cnt: st.specialCnt,
+      cls: "special", color: rateColorClass(st.personalG, st.specialCnt, m.special.rates)
+    });
+  }
+
+  document.getElementById("koyakuGrid").innerHTML = btns.map(b => `
+    <button class="k-btn ${b.cls}" data-action="add-event" data-type="${b.type}">
+      <div>
+        <div class="k-name">${b.name}</div>
+        <div class="k-rate ${b.color}">${b.rate}</div>
+      </div>
+      <div class="k-cnt">${b.cnt}</div>
+    </button>
+  `).join("");
+
+  document.getElementById("dispQuickInvest").textContent = `¥${st.investYen.toLocaleString()}`;
+
+  const combColor = rateColorClass(st.totalG, st.totalBonus, m.total);
+  const regColor = rateColorClass(st.totalG, st.totalReg, m.reg);
+  document.getElementById("summaryBadges").innerHTML = `
+    <div class="stat-pill">合算: <span class="${combColor}">${st.combinedRate}</span> (${st.totalBonus}回)</div>
+    <div class="stat-pill">REG: <span class="${regColor}">${st.regRate}</span> (${st.totalReg}回)</div>
+    <div class="stat-pill">設4+: <span style="color:var(--accent)">${st.prob4Plus.toFixed(0)}%</span></div>
+  `;
+}
+
+function renderHistory() {
+  const s = curSlot();
+  const st = calcStats(s);
+  const m = MACHINES[s.machineKey] || MACHINES.myjug5;
+  const labels = {
+    grape: "🍇 ぶどう", cherry: "🍒 チェリー", big: "7️⃣ BIG",
+    solo_reg: "🅱️ 単独REG", cherry_reg: "🍒 REG重複",
+    special: m.special ? m.special.label : "✨ 特殊役"
+  };
+
+  const cEl = document.getElementById("estCoinsLbl");
+  cEl.textContent = `${st.estNetCoins >= 0 ? "+" : ""}${st.estNetCoins}枚`;
+  cEl.style.color = st.estNetCoins >= 0 ? "var(--blue)" : "var(--red)";
+
+  const pts = [{ g: 0, c: 0 }];
+  let runC = 0, lastG = 0;
+  s.events.forEach(ev => {
+    if (ev.type === "big" || ev.type === "solo_reg" || ev.type === "cherry_reg") {
+      const dg = Math.max(0, ev.atPersonalG - lastG);
+      runC -= Math.round(dg * 1.45);
+      pts.push({ g: ev.atPersonalG, c: runC });
+      runC += (ev.type === "big" ? m.bigCoins : m.regCoins);
+      pts.push({ g: ev.atPersonalG, c: runC });
+      lastG = ev.atPersonalG;
+    }
+  });
+  if (s.personalG > lastG) {
+    runC -= Math.round((s.personalG - lastG) * 1.45);
+    pts.push({ g: s.personalG, c: runC });
+  }
+
+  const maxG = Math.max(s.personalG, 100);
+  const maxAbsC = Math.max(...pts.map(p => Math.abs(p.c)), 500);
+  const W = 320, H = 96, midY = H / 2;
+  const poly = pts.map(p => {
+    const x = (p.g / maxG) * W;
+    const y = midY - (p.c / maxAbsC) * (midY - 8);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+
+  document.getElementById("slumpGraphBox").innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:96px;display:block">
+      <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="#3a3f52" stroke-dasharray="3,3" stroke-width="1"/>
+      <polyline fill="none" stroke="#f5b942" stroke-width="2.2" points="${poly}"/>
+    </svg>
+  `;
+
+  document.getElementById("histCountLbl").textContent = `${s.events.length}件`;
+  const list = document.getElementById("historyList");
+  if (s.events.length === 0) {
+    list.innerHTML = `<div style="color:var(--sub);text-align:center;padding:20px 0">まだカウント履歴がありません</div>`;
+    return;
+  }
+  list.innerHTML = [...s.events].reverse().map(ev => `
+    <div class="hist-item">
+      <div>
+        <strong>${labels[ev.type] || ev.type}</strong>
+        <span style="color:var(--sub);font-size:11px;margin-left:6px">個人${ev.atPersonalG}G / 当選時${ev.atCurrentG}G</span>
+      </div>
+      <button class="hist-del" data-action="del-event" data-id="${ev.id}">削除</button>
+    </div>
+  `).join("");
+}
+
+function renderSettingTab() {
+  const s = curSlot();
+  const st = calcStats(s);
+  const m = MACHINES[s.machineKey] || MACHINES.myjug5;
+
+  document.getElementById("topSettingBadge").textContent = st.topSetting;
+  document.getElementById("prob4Plus").textContent = st.prob4Plus.toFixed(1) + "%";
+  document.getElementById("prob5Plus").textContent = st.prob5Plus.toFixed(1) + "%";
+
+  document.getElementById("settingBars").innerHTML = st.probs.map((p, idx) => `
+    <div class="set-row">
+      <div class="set-lbl">設定${idx + 1}</div>
+      <div class="set-track"><div class="set-fill ${idx >= 3 ? 'high' : ''}" style="width:${p.toFixed(1)}%"></div></div>
+      <div class="set-pct">${p.toFixed(1)}%</div>
+    </div>
+  `).join("");
+
+  const rows = [
+    { lbl: "BIG確率", act: st.bigRate, arr: m.big },
+    { lbl: "REG確率", act: st.regRate, arr: m.reg },
+    { lbl: "ボーナス合算", act: st.combinedRate, arr: m.total },
+    { lbl: "ぶどう(個人)", act: st.grapeRate, arr: m.grape },
+    { lbl: "単独REG(個人)", act: st.soloRegRate, arr: m.soloReg },
+    { lbl: "チェリーREG", act: st.cherryRegRate, arr: m.cherryReg },
+    { lbl: "チェリー(個人)", act: st.cherryRate, arr: m.cherry }
+  ];
+  if (m.special) {
+    rows.push({ lbl: m.special.label.replace(/^[^\s]+\s/, ""), act: st.specialRate, arr: m.special.rates });
+  }
+
+  document.getElementById("specTable").innerHTML = `
+    <thead>
+      <tr><th>項目</th><th>実戦値</th><th>設1</th><th>設2</th><th>設3</th><th>設4</th><th>設5</th><th>設6</th></tr>
+    </thead>
+    <tbody>
+      ${rows.map(r => `
+        <tr>
+          <td style="text-align:left;font-weight:700">${r.lbl}</td>
+          <td class="actual">${r.act}</td>
+          ${r.arr.map(v => `<td>${v}</td>`).join("")}
+        </tr>
+      `).join("")}
+    </tbody>
+  `;
+
+  document.getElementById("playDate").value = s.date || todayStr();
+  document.getElementById("hallName").value = s.hallName || "";
+  document.getElementById("investYen").value = s.investYen || "";
+  document.getElementById("recoverCoins").value = s.recoverCoins || "";
+  document.getElementById("exchangeRate").value = s.exchangeRate || 5.0;
+  const sign = st.diffYen > 0 ? "+" : "";
+  const diffEl = document.getElementById("diffDisplay");
+  diffEl.value = `${sign}¥${st.diffYen.toLocaleString()}`;
+  diffEl.style.color = st.diffYen >= 0 ? "var(--blue)" : "var(--red)";
+}
+
+function buildSlotPayload(s) {
+  const st = calcStats(s);
+  const m = MACHINES[s.machineKey] || MACHINES.myjug5;
+  const noTag = s.machineNo ? `(#${s.machineNo})` : "";
+  const memo = `個人${st.personalG}G(総${st.totalG}G) B:${st.totalBig} R:${st.totalReg} 合算:${st.combinedRate} ぶどう:${st.grapeRate}(${st.grape}回) ${st.topSetting}`;
+  return {
+    schemaVersion: "1.0",
+    date: s.date || todayStr(),
+    hallName: s.hallName || "",
+    machineName: m.name + noTag,
+    machineCategory: "A",
+    stats: {
+      normalGames: st.personalG,
+      atGames: 0,
+      totalGames: st.totalG,
+      firstHits: st.totalBonus,
+      bigCount: st.totalBig,
+      regCount: st.totalReg,
+      grapeCount: st.grape,
+      grapeRate: st.grapeRate,
+      combinedRate: st.combinedRate,
+      estimatedSetting: st.topSetting
+    },
+    money: {
+      investYen: st.investYen,
+      recoverYen: st.recoverYen,
+      diffYen: st.diffYen,
+      diffCoins: Math.round(st.diffYen / (100 / (Number(s.exchangeRate) || 5.0))),
+      exchangeRate: Number(s.exchangeRate) || 5.0
+    },
+    memo
+  };
+}
+
+function copyTextWithFallback(text, toastMsg) {
+  const fbBox = document.getElementById("jsonFallbackBox");
+  const fbArea = document.getElementById("jsonFallbackArea");
+  fbBox.classList.remove("hidden");
+  fbArea.value = text;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => showToast("下の枠からコピーしてください"));
+  } else {
+    fbArea.select();
+    showToast("下の枠からコピーしてください");
+  }
+}
+
+function renderAll() {
+  const notice = document.getElementById("jsNoticeBanner");
+  if (notice) notice.classList.add("hidden");
+  renderSlotBar();
+  document.getElementById("tab-counter").classList.toggle("hidden", state.activeTab !== "counter");
+  document.getElementById("tab-history").classList.toggle("hidden", state.activeTab !== "history");
+  document.getElementById("tab-setting").classList.toggle("hidden", state.activeTab !== "setting");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === state.activeTab));
+  if (state.activeTab === "counter") renderCounter();
+  if (state.activeTab === "history") renderHistory();
+  if (state.activeTab === "setting") renderSettingTab();
+}
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const s = curSlot();
+
+  if (action === "switch-tab") {
+    state.activeTab = btn.dataset.tab; saveState(); renderAll();
+  } else if (action === "select-slot") {
+    state.activeSlotIdx = Number(btn.dataset.idx); saveState(); renderAll();
+  } else if (action === "add-slot") {
+    const ns = createEmptySlot();
+    ns.date = s.date; ns.hallName = s.hallName; ns.exchangeRate = s.exchangeRate;
+    state.slots.push(ns); state.activeSlotIdx = state.slots.length - 1; state.activeTab = "counter";
+    saveState(); renderAll(); showToast(`${state.slots.length}台目を追加しました`);
+  } else if (action === "set-start-mode") {
+    s.startMode = btn.dataset.mode; s.editingStart = (s.startMode === "mid");
+    if (s.startMode === "zero") { s.prevTotalG = 0; s.startHitG = 0; s.prevBig = 0; s.prevReg = 0; }
+    saveState(); renderAll();
+  } else if (action === "toggle-edit-start") {
+    s.editingStart = !s.editingStart; saveState(); renderAll();
+  } else if (action === "bump-start") {
+    const field = btn.dataset.field, val = Number(btn.dataset.val);
+    const el = document.getElementById(field === "prevTotalG" ? "inPrevTotalG" : "inStartHitG");
+    if (el) el.value = (Number(el.value) || 0) + val;
+  } else if (action === "apply-mid-start") {
+    s.prevTotalG = Math.max(0, Number(document.getElementById("inPrevTotalG")?.value) || 0);
+    s.startHitG = Math.max(0, Number(document.getElementById("inStartHitG")?.value) || 0);
+    s.prevBig = Math.max(0, Number(document.getElementById("inPrevBig")?.value) || 0);
+    s.prevReg = Math.max(0, Number(document.getElementById("inPrevReg")?.value) || 0);
+    if (s.personalG === 0) s.currentG = s.startHitG;
+    s.editingStart = false; saveState(); renderAll(); showToast("途中打ち条件をセットしました");
+  } else if (action === "open-sync-g") {
+    document.getElementById("inSyncCurrentG").value = s.currentG || "";
+    document.getElementById("syncGModal").classList.add("open");
+  } else if (action === "close-sync-g") {
+    document.getElementById("syncGModal").classList.remove("open");
+  } else if (action === "apply-sync-g") {
+    const targetG = Math.max(0, Number(document.getElementById("inSyncCurrentG").value) || 0);
+    const diff = targetG - s.currentG;
+    s.gUndoStack.push({ personalG: s.personalG, currentG: s.currentG });
+    s.currentG = targetG;
+    if (diff > 0) s.personalG += diff;
+    document.getElementById("syncGModal").classList.remove("open");
+    saveState(); renderCounter(); showToast(`現在G数を ${targetG}G に同期しました`);
+  } else if (action === "add-g") {
+    if (s.startMode === "unset") s.startMode = "zero";
+    const v = Number(btn.dataset.val);
+    s.gUndoStack.push({ personalG: s.personalG, currentG: s.currentG });
+    if (s.gUndoStack.length > 30) s.gUndoStack.shift();
+    s.personalG += v; s.currentG += v; saveState(); renderCounter();
+  } else if (action === "undo-g") {
+    if (s.gUndoStack.length > 0) {
+      const prev = s.gUndoStack.pop();
+      s.personalG = prev.personalG; s.currentG = prev.currentG;
+      saveState(); renderCounter(); showToast("ゲーム数を1つ戻しました");
+    }
+  } else if (action === "add-event") {
+    if (s.startMode === "unset") s.startMode = "zero";
+    const type = btn.dataset.type;
+    const isBonus = (type === "big" || type === "solo_reg" || type === "cherry_reg");
+    s.events.push({
+      id: "ev_" + Date.now() + "_" + Math.random().toString(36).slice(2,5),
+      type, atPersonalG: s.personalG, atCurrentG: s.currentG, prevCurrentG: s.currentG
+    });
+    if (isBonus) {
+      s.gUndoStack.push({ personalG: s.personalG, currentG: s.currentG });
+      s.currentG = 0;
+    }
+    saveState(); renderCounter();
+  } else if (action === "undo-event") {
+    if (s.events.length > 0) {
+      const last = s.events.pop();
+      if (last.type === "big" || last.type === "solo_reg" || last.type === "cherry_reg") s.currentG = last.prevCurrentG || 0;
+      saveState(); renderCounter(); showToast("直前のカウントを取り消しました");
+    }
+  } else if (action === "bump-invest") {
+    const v = Number(btn.dataset.val);
+    s.investYen = Math.max(0, (Number(s.investYen) || 0) + v);
+    saveState(); renderCounter();
+  } else if (action === "del-event") {
+    s.events = s.events.filter(ev => ev.id !== btn.dataset.id); saveState(); renderHistory();
+  } else if (action === "copy-single-json") {
+    copyTextWithFallback(JSON.stringify(buildSlotPayload(s), null, 2), "この台のJSONをコピーしました");
+  } else if (action === "copy-all-json") {
+    const arr = state.slots.map(sl => buildSlotPayload(sl));
+    copyTextWithFallback(JSON.stringify(arr, null, 2), `全台(${arr.length}台分)のJSONをコピーしました`);
+  } else if (action === "share-all-json") {
+    const arr = state.slots.map(sl => buildSlotPayload(sl));
+    const jsonText = JSON.stringify(arr, null, 2);
+    if (navigator.share) {
+      navigator.share({ title: `ジャグラー実戦データ(${arr.length}台)`, text: jsonText }).catch(() => {});
+    } else {
+      copyTextWithFallback(jsonText, "OS共有非対応のためクリップボードへコピーしました");
+    }
+  } else if (action === "copy-text-memo") {
+    const lines = state.slots.map((sl, i) => {
+      const p = buildSlotPayload(sl);
+      return `【${i+1}台目】${p.machineName} ${p.memo} 収支:${p.money.diffYen >= 0 ? "+" : ""}${p.money.diffYen}円`;
+    }).join("\n");
+    copyTextWithFallback(lines, "実践メモテキストをコピーしました");
+  } else if (action === "open-all-summary") {
+    let sumPersonalG = 0, sumBig = 0, sumReg = 0, sumGrape = 0, sumDiff = 0;
+    const rowsHtml = state.slots.map((sl, i) => {
+      const st = calcStats(sl);
+      const mName = MACHINES[sl.machineKey]?.name || "";
+      sumPersonalG += st.personalG; sumBig += st.totalBig; sumReg += st.totalReg;
+      sumGrape += st.grape; sumDiff += st.diffYen;
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12px">
+        <strong>${i+1}台目: ${mName} ${sl.machineNo ? '#'+sl.machineNo : ''}</strong><br>
+        <span style="color:var(--sub)">個人${st.personalG}G / B:${st.totalBig} R:${st.totalReg} / ぶどう:${st.grapeRate}</span>
+        <span style="float:right;font-weight:800;color:${st.diffYen>=0?'var(--blue)':'var(--red)'}">${st.diffYen>=0?'+':''}¥${st.diffYen.toLocaleString()}</span>
+      </div>`;
+    }).join("");
+    const totalGrapeRate = sumGrape > 0 ? "1/" + (sumPersonalG / sumGrape).toFixed(1) : "1/---";
+    document.getElementById("allSummaryBody").innerHTML = `
+      <div style="background:var(--card2);padding:10px;border-radius:10px;margin-bottom:8px;font-size:13px">
+        <div>稼働台数: <strong>${state.slots.length}台</strong> / 合計個人G: <strong>${sumPersonalG}G</strong></div>
+        <div>合計BIG: <strong>${sumBig}回</strong> / 合計REG: <strong>${sumReg}回</strong> / ぶどう合算: <strong>${totalGrapeRate}</strong></div>
+        <div style="margin-top:4px;font-size:15px">本日トータル収支: <strong style="color:${sumDiff>=0?'var(--blue)':'var(--red)'}">${sumDiff>=0?'+':''}¥${sumDiff.toLocaleString()}</strong></div>
+      </div>
+      ${rowsHtml}
+    `;
+    document.getElementById("allSummaryModal").classList.add("open");
+  } else if (action === "close-modal") {
+    document.getElementById("allSummaryModal").classList.remove("open");
+  } else if (action === "remove-current-slot") {
+    if (state.slots.length <= 1) { state.slots = [createEmptySlot()]; state.activeSlotIdx = 0; }
+    else { state.slots.splice(state.activeSlotIdx, 1); state.activeSlotIdx = Math.max(0, state.activeSlotIdx - 1); }
+    state.activeTab = "counter"; saveState(); renderAll(); showToast("台タブを削除しました");
+  } else if (action === "reset-all-slots") {
+    state.slots = [createEmptySlot()]; state.activeSlotIdx = 0; state.activeTab = "counter";
+    saveState(); renderAll(); showToast("全台データを初期化しました");
+  }
+});
+
+document.addEventListener("change", e => {
+  const el = e.target, action = el.dataset.action, s = curSlot();
+  if (action === "change-machine") { s.machineKey = el.value; saveState(); renderAll(); }
+  else if (action === "change-no") { s.machineNo = el.value.trim(); saveState(); renderSlotBar(); }
+  else if (action === "change-money") {
+    s.date = document.getElementById("playDate").value || todayStr();
+    s.hallName = document.getElementById("hallName").value.trim();
+    s.investYen = Number(document.getElementById("investYen").value) || 0;
+    s.recoverCoins = Number(document.getElementById("recoverCoins").value) || 0;
+    s.exchangeRate = Number(document.getElementById("exchangeRate").value) || 5.0;
+    saveState(); renderSettingTab();
+  }
+});
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>

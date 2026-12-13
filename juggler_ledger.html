@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ジャグラー専用 収支カレンダー＆台帳（完全版）</title>
+<style>
+  :root {
+    --bg: #000000;
+    --card: #161618;
+    --card2: #242426;
+    --border: #2c2c2e;
+    --text: #ffffff;
+    --sub: #8e8e93;
+    --yellow: #f5c542;
+    --blue: #2f80ed;
+    --red: #eb5757;
+    --green: #27ae60;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0 0 92px 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size: 14px;
+  }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+
+  .container { max-width: 500px; margin: 0 auto; padding: 10px 14px; }
+  .header-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 2px 12px;
+  }
+  .month-nav { display: flex; align-items: center; gap: 14px; font-size: 17px; font-weight: 800; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--card2); border: none; color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; cursor: pointer;
+  }
+
+  /* Calendar Grid */
+  .cal-weekdays {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    text-align: center; font-size: 11px; color: var(--sub); margin-bottom: 6px;
+  }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-cell {
+    min-height: 48px; border-radius: 10px; padding: 5px 2px;
+    text-align: center; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  }
+  .cal-cell.selected { background: #262629; outline: 1px solid #48484a; }
+  .cal-day { font-size: 14px; font-weight: 700; }
+  .cal-cell.selected .cal-day { color: var(--yellow); }
+  .cal-amt { font-size: 10px; font-weight: 700; margin-top: 3px; letter-spacing: -0.3px; }
+  .pos { color: var(--blue); }
+  .neg { color: var(--red); }
+
+  /* Center Total Pill & FAB */
+  .mid-bar {
+    position: relative; display: flex; justify-content: center; align-items: center;
+    margin: 14px 0; min-height: 48px;
+  }
+  .total-pill {
+    background: var(--card2); border-radius: 999px;
+    padding: 9px 22px; font-size: 17px; font-weight: 800;
+  }
+  .fab-add {
+    position: absolute; right: 2px;
+    width: 48px; height: 48px; border-radius: 50%;
+    background: var(--yellow); color: #111; border: none;
+    font-size: 28px; font-weight: 500; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6); cursor: pointer;
+  }
+
+  /* Selected Day Card */
+  .day-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 16px; font-weight: 800; margin-bottom: 8px; padding: 0 2px;
+  }
+  .card {
+    background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+  }
+  .metrics-row { display: flex; justify-content: space-between; align-items: center; }
+  .metric-cols { display: flex; gap: 14px; }
+  .m-col .lbl { font-size: 10px; color: var(--sub); }
+  .m-col .val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .diff-big { font-size: 18px; font-weight: 800; }
+
+  .event-row {
+    padding: 10px 0; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  }
+  .new-event-trigger {
+    padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--border);
+    color: var(--sub); font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+  }
+
+  /* List Tab */
+  .search-box {
+    width: 100%; background: var(--card); border: none;
+    border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 10px;
+  }
+  .list-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--sub); margin-bottom: 10px;
+  }
+
+  /* Report Tab (2-Column) */
+  .rep-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px;
+  }
+  .rep-item { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px; }
+  .rep-item span:first-child { color: var(--sub); }
+  .rep-item span:last-child { font-weight: 700; }
+
+  /* Chart Tab */
+  .seg-ctrl {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--card); border-radius: 999px; padding: 3px; margin-bottom: 12px;
+  }
+  .seg-btn {
+    background: none; border: none; padding: 7px 0; border-radius: 999px;
+    font-size: 12px; font-weight: 700; color: var(--sub); cursor: pointer;
+  }
+  .seg-btn.active { background: #3a3a3c; color: #fff; }
+  .bar-chart {
+    height: 150px; display: flex; align-items: center; gap: 4px;
+    border-bottom: 1px solid var(--border); padding: 10px 0 4px; position: relative;
+  }
+  .bar-col {
+    flex: 1; height: 100%; display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+  }
+  .bar-half { width: 100%; height: 50%; display: flex; justify-content: center; }
+  .bar-half.top { align-items: flex-end; }
+  .bar-half.bot { align-items: flex-start; }
+  .bar-stick { width: 72%; border-radius: 3px; min-height: 2px; }
+  .bar-lbls { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); margin-top: 4px; }
+  .comp-bar { height: 14px; border-radius: 4px; margin-top: 6px; }
+
+  .detail-menu-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer;
+  }
+  .detail-menu-row:last-child { border-bottom: none; }
+
+  /* Entry Modal */
+  .modal {
+    position: fixed; inset: 0; background: var(--bg); z-index: 60;
+    display: none; flex-direction: column; max-width: 500px; margin: 0 auto;
+  }
+  .modal.open { display: flex; }
+  .modal-top {
+    display: flex; justify-content: space-between; align-items: center; padding: 12px 16px;
+  }
+  .circle-close {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--card2); border: none; font-size: 18px; cursor: pointer;
+  }
+  .circle-save {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--yellow); color: #111; border: none;
+    font-size: 18px; font-weight: 900; cursor: pointer;
+  }
+  .json-import-btn {
+    margin: 0 16px 8px; background: #1e293b; border: 1px solid var(--blue);
+    color: #93c5fd; border-radius: 10px; padding: 10px;
+    font-size: 13px; font-weight: 700; text-align: center; cursor: pointer;
+  }
+  .amt-display { text-align: center; font-size: 32px; font-weight: 800; padding: 4px 0; }
+  .mode-switch {
+    display: grid; grid-template-columns: 1fr 1fr;
+    background: var(--card); border-radius: 999px; margin: 0 16px 10px; padding: 4px;
+  }
+  .mode-pill {
+    border: none; background: none; padding: 8px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer;
+  }
+  .mode-pill.active { background: var(--card2); color: #fff; }
+  .form-card {
+    background: var(--card); border-radius: 14px; margin: 0 16px 10px; padding: 4px 14px;
+  }
+  .form-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .form-row:last-child { border-bottom: none; }
+  .form-row input, .form-row select {
+    background: var(--card2); border: none; border-radius: 8px;
+    padding: 6px 10px; text-align: right; font-size: 13px;
+  }
+  .keypad {
+    margin-top: auto; background: #1c1c1e; padding: 8px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  .key-btn {
+    background: #3a3a3c; border: none; border-radius: 8px;
+    padding: 13px 0; font-size: 20px; font-weight: 600; cursor: pointer;
+  }
+  .key-btn:active { background: #545458; }
+
+  /* Floating Bottom Nav */
+  .bottom-nav {
+    position: fixed; bottom: 10px; left: 12px; right: 12px;
+    max-width: 476px; margin: 0 auto;
+    background: rgba(34,34,36,0.92); backdrop-filter: blur(12px);
+    border: 1px solid #38383a; border-radius: 999px;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    padding: 6px 4px; z-index: 40;
+  }
+  .nav-item {
+    background: none; border: none; color: var(--sub);
+    font-size: 10px; font-weight: 700; padding: 4px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  }
+  .nav-item.active { color: var(--yellow); }
+  .nav-ico { font-size: 17px; }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--green); color: #fff; font-weight: 700;
+    padding: 8px 16px; border-radius: 999px; font-size: 12px;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast">保存しました</div>
+
+<div class="container">
+  <!-- TAB 1: CALENDAR -->
+  <div id="tab-calendar">
+    <div class="header-bar">
+      <button class="icon-btn" data-action="prev-month">‹</button>
+      <div class="month-nav" id="calMonthTitle">2026年12月</div>
+      <button class="icon-btn" data-action="toggle-tag-filter" title="タグ絞り込み">🏷️</button>
+    </div>
+    <div id="activeFilterBanner" class="hidden" style="background:#262629;padding:6px 12px;border-radius:8px;margin-bottom:8px;font-size:12px;display:flex;justify-content:space-between">
+      <span id="filterLabel"></span>
+      <button data-action="clear-filter" style="background:none;border:none;color:var(--yellow);font-weight:700;cursor:pointer">解除</button>
+    </div>
+
+    <div class="cal-weekdays" id="calWeekdays"></div>
+    <div class="cal-grid" id="calGrid"></div>
+
+    <div class="mid-bar">
+      <div class="total-pill" id="monthTotalPill">¥0</div>
+      <button class="fab-add" data-action="open-entry">＋</button>
+    </div>
+
+    <div class="day-header">
+      <span id="selDateTitle">2026年12月13日</span>
+      <span id="selDateDiff">¥0</span>
+    </div>
+
+    <div class="card">
+      <div class="metrics-row">
+        <div class="metric-cols">
+          <div class="m-col"><div class="lbl">投資金額</div><div class="val neg" id="selInvest">¥0</div></div>
+          <div class="m-col"><div class="lbl">回収金額</div><div class="val pos" id="selRecover">¥0</div></div>
+          <div class="m-col"><div class="lbl">回収率</div><div class="val" id="selRate">0.00%</div></div>
+        </div>
+        <div class="diff-big" id="selDiffBox">¥0</div>
+      </div>
+      <div id="dayEventsList" style="margin-top:8px"></div>
+      <div class="new-event-trigger" data-action="open-entry">
+        <span style="font-size:20px">＋</span><span>新規イベント</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: LIST -->
+  <div id="tab-list" class="hidden">
+    <div class="header-bar">
+      <button class="icon-btn" data-action="prev-month">‹</button>
+      <div class="month-nav" id="listMonthTitle" style="color:var(--yellow)">2026年12月</div>
+      <button class="icon-btn" data-action="next-month">›</button>
+    </div>
+    <input type="text" class="search-box" id="searchInput" placeholder="🔍 メモの内容・機種・店舗を検索" data-action="search">
+    <div class="list-meta">
+      <span id="listCountLbl">0件</span>
+      <button data-action="toggle-sort" id="sortToggleBtn" style="background:none;border:none;color:var(--sub);font-weight:700;cursor:pointer">日付 ↓降順</button>
+    </div>
+    <div id="listContainer"></div>
+  </div>
+
+  <!-- TAB 3: REPORT -->
+  <div id="tab-report" class="hidden">
+    <div class="header-bar">
+      <button class="icon-btn" data-action="prev-month">‹</button>
+      <div class="month-nav" id="repMonthTitle" style="color:var(--yellow)">2026年12月</div>
+      <button class="icon-btn" data-action="next-month">›</button>
+    </div>
+    <div style="text-align:center;font-size:28px;font-weight:800;margin:4px 0" id="repTotalDiff">¥0</div>
+    <div class="card" id="reportCard"></div>
+    <div class="card" id="jugglerStatsCard"></div>
+  </div>
+
+  <!-- TAB 4: CHART -->
+  <div id="tab-chart" class="hidden">
+    <div class="header-bar" style="justify-content:center">
+      <div class="month-nav">チャート</div>
+    </div>
+    <div class="seg-ctrl">
+      <button class="seg-btn" data-action="chart-range" data-range="7">過去7日間</button>
+      <button class="seg-btn" data-action="chart-range" data-range="30">過去30日間</button>
+      <button class="seg-btn active" data-action="chart-range" data-range="365">過去12か月間</button>
+    </div>
+    <div class="card">
+      <div style="font-size:12px;color:var(--sub)">収支</div>
+      <div style="font-size:24px;font-weight:800;margin:2px 0 8px" id="chartTotalDiff">¥0</div>
+      <div class="bar-chart" id="barChartArea"></div>
+      <div class="bar-lbls"><span>1月</span><span>4月</span><span>7月</span><span>10月</span></div>
+      <div style="display:flex;gap:20px;margin-top:12px">
+        <div><div style="font-size:11px;color:var(--sub)">合計投資</div><div class="neg" style="font-weight:800" id="chartInv">¥0</div></div>
+        <div><div style="font-size:11px;color:var(--sub)">合計回収</div><div class="pos" style="font-weight:800" id="chartRec">¥0</div></div>
+      </div>
+      <div class="comp-bar" id="barInv" style="background:var(--red);width:100%"></div>
+      <div class="comp-bar" id="barRec" style="background:var(--blue);width:80%"></div>
+    </div>
+
+    <div style="font-size:13px;font-weight:800;margin:12px 4px 6px;color:var(--sub)">詳細分析</div>
+    <div class="card">
+      <div class="detail-menu-row" data-action="open-chart-detail" data-dtype="cum">
+        <div><strong>📈 累積収支推移チャート</strong><div style="font-size:11px;color:var(--sub)">これまでの収支累計の推移</div></div>
+        <span style="color:var(--sub)">›</span>
+      </div>
+      <div class="detail-menu-row" data-action="open-chart-detail" data-dtype="rank">
+        <div><strong>🏆 タグ（機種・店舗）ランキング</strong><div style="font-size:11px;color:var(--sub)">収支・勝率・回収率を並べて比較</div></div>
+        <span style="color:var(--sub)">›</span>
+      </div>
+      <div class="detail-menu-row" data-action="open-chart-detail" data-dtype="events">
+        <div><strong>📊 イベント数（勝ち・負け推移）</strong><div style="font-size:11px;color:var(--sub)">稼働回数と勝敗の内訳</div></div>
+        <span style="color:var(--sub)">›</span>
+      </div>
+    </div>
+    <div id="chartDetailPanel" class="card hidden"></div>
+  </div>
+
+  <!-- TAB 5: SETTINGS -->
+  <div id="tab-settings" class="hidden">
+    <div class="header-bar" style="justify-content:center">
+      <div class="month-nav">設定</div>
+    </div>
+
+    <div style="font-size:12px;color:var(--sub);margin:0 4px 6px">データ連携・一括取り込み</div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">📋 ジャグラー判別アプリJSON一括取り込み</div>
+      <textarea id="bulkJsonInput" rows="3" placeholder="トラッカーでコピーしたJSON（1台分または全台配列）を貼り付け" style="width:100%;background:var(--card2);border:none;border-radius:10px;padding:10px;font-size:12px;margin-bottom:8px"></textarea>
+      <button data-action="import-bulk-json" style="width:100%;background:var(--blue);border:none;border-radius:10px;padding:11px;font-weight:800;cursor:pointer">一括取り込みを実行</button>
+    </div>
+
+    <div style="font-size:12px;color:var(--sub);margin:12px 4px 6px">基本設定・表示</div>
+    <div class="card">
+      <div class="form-row">
+        <span>📅 カレンダーの開始曜日</span>
+        <select id="setStartDay" data-action="change-setting">
+          <option value="0">日曜日</option>
+          <option value="1">月曜日</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <span>🏷️ カスタムタグ追加（店舗名など）</span>
+        <div style="display:flex;gap:4px">
+          <input type="text" id="newTagInput" placeholder="例: ○○店" style="width:110px;text-align:left">
+          <button data-action="add-custom-tag" style="background:var(--yellow);color:#111;border:none;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer">追加</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:12px;color:var(--sub);margin:12px 4px 6px">バックアップ・初期化</div>
+    <div class="card">
+      <button data-action="export-backup" style="width:100%;background:var(--card2);border:none;border-radius:10px;padding:11px;font-weight:700;margin-bottom:8px;cursor:pointer">📤 全データJSONをコピー / 共有</button>
+      <button data-action="load-sample" style="width:100%;background:var(--card2);border:none;border-radius:10px;padding:11px;font-weight:700;margin-bottom:8px;cursor:pointer">🧪 サンプル実戦データを投入</button>
+      <button data-action="clear-all" style="width:100%;background:#3a1618;color:#fca5a5;border:none;border-radius:10px;padding:11px;font-weight:700;cursor:pointer">🗑️ 全データを消去して初期化</button>
+    </div>
+  </div>
+</div>
+
+<!-- ENTRY / EDIT MODAL -->
+<div class="modal" id="entryModal">
+  <div class="modal-top">
+    <button class="circle-close" data-action="close-entry">✕</button>
+    <strong id="entryModalTitle">新規イベント</strong>
+    <button class="circle-save" data-action="save-entry">✓</button>
+  </div>
+
+  <button class="json-import-btn" data-action="paste-json-entry">📋 ジャグラー判別アプリJSONを貼り付けて自動入力</button>
+  <div id="pasteFallbackWrap" class="hidden" style="margin:0 16px 8px">
+    <textarea id="pasteFallbackInput" rows="2" placeholder="ここにJSONをペーストして「反映」を押してください" style="width:100%;background:var(--card2);border:none;border-radius:8px;padding:8px;font-size:11px"></textarea>
+    <button data-action="apply-paste-fallback" style="width:100%;background:var(--blue);border:none;border-radius:8px;padding:6px;font-weight:700;margin-top:4px">反映する</button>
+  </div>
+
+  <div class="amt-display" id="keypadAmtDisplay">¥0</div>
+
+  <div class="mode-switch">
+    <button class="mode-pill active" id="pillInvest" data-action="set-kp-mode" data-mode="invest">🔺 投資金額</button>
+    <button class="mode-pill" id="pillRecover" data-action="set-kp-mode" data-mode="recover">🔻 回収金額</button>
+  </div>
+
+  <div class="form-card">
+    <div class="form-row">
+      <span>日付</span>
+      <input type="date" id="inDate">
+    </div>
+    <div class="form-row">
+      <span>機種タグ</span>
+      <select id="inMachine"></select>
+    </div>
+    <div class="form-row">
+      <span>メモ</span>
+      <input type="text" id="inMemo" placeholder="店舗・回転数・設定など" style="width:65%">
+    </div>
+  </div>
+
+  <div class="keypad">
+    <button class="key-btn" data-action="kp" data-k="1">1</button>
+    <button class="key-btn" data-action="kp" data-k="2">2</button>
+    <button class="key-btn" data-action="kp" data-k="3">3</button>
+    <button class="key-btn" data-action="kp" data-k="4">4</button>
+    <button class="key-btn" data-action="kp" data-k="5">5</button>
+    <button class="key-btn" data-action="kp" data-k="6">6</button>
+    <button class="key-btn" data-action="kp" data-k="7">7</button>
+    <button class="key-btn" data-action="kp" data-k="8">8</button>
+    <button class="key-btn" data-action="kp" data-k="9">9</button>
+    <button class="key-btn" data-action="kp" data-k="00">00</button>
+    <button class="key-btn" data-action="kp" data-k="0">0</button>
+    <button class="key-btn" data-action="kp" data-k="del">⌫</button>
+  </div>
+</div>
+
+<!-- TAG FILTER MODAL -->
+<div class="modal" id="filterModal" style="background:rgba(0,0,0,0.85);justify-content:center;padding:20px">
+  <div class="card" style="width:100%">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <strong>🏷️ タグで絞り込み</strong>
+      <button data-action="close-filter" style="background:none;border:none;font-size:18px;cursor:pointer">✕</button>
+    </div>
+    <div id="filterTagList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
+</div>
+
+<!-- FLOATING BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-action="nav" data-tab="calendar"><span class="nav-ico">📅</span><span>カレンダー</span></button>
+  <button class="nav-item" data-action="nav" data-tab="list"><span class="nav-ico">☰</span><span>リスト</span></button>
+  <button class="nav-item" data-action="nav" data-tab="report"><span class="nav-ico">📄</span><span>収支表</span></button>
+  <button class="nav-item" data-action="nav" data-tab="chart"><span class="nav-ico">📊</span><span>チャート</span></button>
+  <button class="nav-item" data-action="nav" data-tab="settings"><span class="nav-ico">⚙️</span><span>設定</span></button>
+</nav>
+
+<script>
+const STORAGE_KEY = "juggler_ledger_full_v1";
+const DEFAULT_TAGS = [
+  "マイジャグラーV", "アイムジャグラーEX", "ネオアイムジャグラーEX",
+  "ゴーゴージャグラー3", "ファンキージャグラー2", "ハッピージャグラーVⅢ",
+  "ジャグラーガールズSS", "ミスタージャグラー", "ウルトラミラクルジャグラー"
+];
+
+const memStore = {};
+const safeStorage = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return memStore[k] || null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { memStore[k] = v; } }
+};
+
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+let appData = {
+  records: [],
+  customTags: [],
+  startDayOfWeek: 0
+};
+
+let curYear = new Date().getFullYear();
+let curMonth = new Date().getMonth() + 1;
+let selectedDate = todayISO();
+let activeTab = "calendar";
+let chartRange = 365;
+let sortMode = "date_desc";
+let filterTag = "";
+
+// Entry/Edit Modal State
+let editingId = null;
+let kpMode = "invest";
+let draftInvest = 0;
+let draftRecover = 0;
+let draftStats = null;
+
+function loadData() {
+  const raw = safeStorage.get(STORAGE_KEY);
+  if (raw) {
+    try {
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.records)) appData = { ...appData, ...p };
+    } catch (e) {}
+  }
+}
+
+function saveData() { safeStorage.set(STORAGE_KEY, JSON.stringify(appData)); }
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function fmtYen(n) {
+  const sign = n > 0 ? "" : (n < 0 ? "-" : "");
+  return `${sign}¥${Math.abs(n).toLocaleString()}`;
+}
+
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 !== 0 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+}
+
+function filteredRecords() {
+  if (!filterTag) return appData.records;
+  return appData.records.filter(r => (r.machine || "").includes(filterTag) || (r.memo || "").includes(filterTag));
+}
+
+function monthRecords(y, m) {
+  const prefix = `${y}-${String(m).padStart(2,"0")}`;
+  return filteredRecords().filter(r => r.date && r.date.startsWith(prefix));
+}
+
+function allTags() {
+  return [...DEFAULT_TAGS, ...appData.customTags];
+}
+
+function renderCalendar() {
+  document.getElementById("calMonthTitle").textContent = `${curYear}年${curMonth}月`;
+  const banner = document.getElementById("activeFilterBanner");
+  if (filterTag) {
+    banner.classList.remove("hidden");
+    document.getElementById("filterLabel").textContent = `絞り込み中: ${filterTag}`;
+  } else {
+    banner.classList.add("hidden");
+  }
+
+  const mRecs = monthRecords(curYear, curMonth);
+  const mDiff = mRecs.reduce((s, r) => s + (r.recover - r.invest), 0);
+  const pill = document.getElementById("monthTotalPill");
+  pill.textContent = fmtYen(mDiff);
+  pill.className = "total-pill " + (mDiff > 0 ? "pos" : (mDiff < 0 ? "neg" : ""));
+
+  const wDays = appData.startDayOfWeek === 1
+    ? ["月","火","水","木","金","土","日"]
+    : ["日","月","火","水","木","金","土"];
+  document.getElementById("calWeekdays").innerHTML = wDays.map(d => `<div>${d}</div>`).join("");
+
+  let firstDay = new Date(curYear, curMonth - 1, 1).getDay();
+  if (appData.startDayOfWeek === 1) firstDay = (firstDay === 0 ? 6 : firstDay - 1);
+  const daysInMonth = new Date(curYear, curMonth, 0).getDate();
+
+  let html = "";
+  for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${curYear}-${String(curMonth).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const dRecs = mRecs.filter(r => r.date === iso);
+    const dDiff = dRecs.reduce((s, r) => s + (r.recover - r.invest), 0);
+    const sel = iso === selectedDate ? "selected" : "";
+    const amtHtml = dRecs.length > 0
+      ? `<div class="cal-amt ${dDiff >= 0 ? 'pos' : 'neg'}">${dDiff >= 0 ? dDiff.toLocaleString() : '-' + Math.abs(dDiff).toLocaleString()}</div>`
+      : "";
+    html += `<div class="cal-cell ${sel}" data-action="select-day" data-date="${iso}">
+      <div class="cal-day">${d}</div>${amtHtml}
+    </div>`;
+  }
+  document.getElementById("calGrid").innerHTML = html;
+
+  const [sy, sm, sd] = selectedDate.split("-");
+  document.getElementById("selDateTitle").textContent = `${Number(sy)}年${Number(sm)}月${Number(sd)}日`;
+  const dayRecs = filteredRecords().filter(r => r.date === selectedDate);
+  const inv = dayRecs.reduce((s, r) => s + r.invest, 0);
+  const rec = dayRecs.reduce((s, r) => s + r.recover, 0);
+  const diff = rec - inv;
+  const rate = inv > 0 ? ((rec / inv) * 100).toFixed(2) + "%" : "0.00%";
+
+  const dTop = document.getElementById("selDateDiff");
+  const dBox = document.getElementById("selDiffBox");
+  dTop.textContent = fmtYen(diff);
+  dBox.textContent = fmtYen(diff);
+  dTop.className = diff >= 0 ? "pos" : "neg";
+  dBox.className = "diff-big " + (diff >= 0 ? "pos" : "neg");
+
+  document.getElementById("selInvest").textContent = `¥${inv.toLocaleString()}`;
+  document.getElementById("selRecover").textContent = `¥${rec.toLocaleString()}`;
+  document.getElementById("selRate").textContent = rate;
+
+  document.getElementById("dayEventsList").innerHTML = dayRecs.map(r => {
+    const df = r.recover - r.invest;
+    return `<div class="event-row" data-action="edit-rec" data-id="${r.id}">
+      <div>
+        <strong>${r.machine}</strong>
+        <div style="font-size:11px;color:var(--sub)">${r.memo || `投資¥${r.invest.toLocaleString()} / 回収¥${r.recover.toLocaleString()}`}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="${df >= 0 ? 'pos' : 'neg'}" style="font-weight:800">${fmtYen(df)}</div>
+        <button data-action="del-rec" data-id="${r.id}" style="background:none;border:none;color:var(--sub);font-size:10px;cursor:pointer">削除</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderList() {
+  document.getElementById("listMonthTitle").textContent = `${curYear}年${curMonth}月`;
+  const q = (document.getElementById("searchInput").value || "").toLowerCase();
+  let mRecs = monthRecords(curYear, curMonth)
+    .filter(r => !q || (r.machine + r.memo).toLowerCase().includes(q));
+
+  if (sortMode === "date_desc") mRecs.sort((a, b) => b.date.localeCompare(a.date));
+  else if (sortMode === "date_asc") mRecs.sort((a, b) => a.date.localeCompare(b.date));
+  else if (sortMode === "diff_desc") mRecs.sort((a, b) => (b.recover - b.invest) - (a.recover - a.invest));
+
+  const sortLabels = { date_desc: "日付 ↓降順", date_asc: "日付 ↑昇順", diff_desc: "収支 ↓高い順" };
+  document.getElementById("sortToggleBtn").textContent = sortLabels[sortMode];
+  document.getElementById("listCountLbl").textContent = `${mRecs.length}件`;
+
+  document.getElementById("listContainer").innerHTML = mRecs.length === 0
+    ? `<div style="text-align:center;color:var(--sub);padding:30px">データがありません</div>`
+    : mRecs.map(r => {
+      const df = r.recover - r.invest;
+      const rt = r.invest > 0 ? ((r.recover / r.invest) * 100).toFixed(2) + "%" : "0.00%";
+      return `<div class="card" data-action="edit-rec" data-id="${r.id}" style="cursor:pointer">
+        <div style="font-weight:800;margin-bottom:6px">${r.date} ・ ${r.machine}</div>
+        <div class="metrics-row">
+          <div class="metric-cols">
+            <div class="m-col"><div class="lbl">投資金額</div><div class="val neg">¥${r.invest.toLocaleString()}</div></div>
+            <div class="m-col"><div class="lbl">回収金額</div><div class="val pos">¥${r.recover.toLocaleString()}</div></div>
+            <div class="m-col"><div class="lbl">回収率</div><div class="val">${rt}</div></div>
+          </div>
+          <div class="diff-big ${df >= 0 ? 'pos' : 'neg'}">${fmtYen(df)}</div>
+        </div>
+        ${r.memo ? `<div style="font-size:11px;color:var(--sub);margin-top:6px">${r.memo}</div>` : ""}
+      </div>`;
+    }).join("");
+}
+
+function renderReport() {
+  document.getElementById("repMonthTitle").textContent = `${curYear}年${curMonth}月`;
+  const mRecs = monthRecords(curYear, curMonth);
+  const invs = mRecs.map(r => r.invest);
+  const recs = mRecs.map(r => r.recover);
+  const diffs = mRecs.map(r => r.recover - r.invest);
+
+  const sumInv = invs.reduce((a,b) => a+b, 0);
+  const sumRec = recs.reduce((a,b) => a+b, 0);
+  const totalDiff = sumRec - sumInv;
+
+  const repTop = document.getElementById("repTotalDiff");
+  repTop.textContent = fmtYen(totalDiff);
+  repTop.className = totalDiff >= 0 ? "pos" : "neg";
+
+  const wins = diffs.filter(d => d > 0).length;
+  const losses = diffs.filter(d => d < 0).length;
+  const draws = diffs.filter(d => d === 0).length;
+  const winRate = mRecs.length > 0 ? ((wins / mRecs.length) * 100).toFixed(2) + "%" : "0.00%";
+  const payRate = sumInv > 0 ? ((sumRec / sumInv) * 100).toFixed(2) + "%" : "0.00%";
+  const medDiff = median(diffs);
+
+  document.getElementById("reportCard").innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div>
+        <div class="neg" style="font-weight:800;margin-bottom:6px">🔺 投資</div>
+        <div class="rep-item"><span>合計</span><span class="neg">¥${sumInv.toLocaleString()}</span></div>
+        <div class="rep-item"><span>最大</span><span class="neg">¥${(invs.length ? Math.max(...invs) : 0).toLocaleString()}</span></div>
+        <div class="rep-item"><span>最小</span><span class="neg">¥${(invs.length ? Math.min(...invs) : 0).toLocaleString()}</span></div>
+        <div class="rep-item"><span>平均</span><span class="neg">¥${(invs.length ? Math.round(sumInv/invs.length) : 0).toLocaleString()}</span></div>
+        <div class="rep-item"><span>中央値</span><span class="neg">¥${median(invs).toLocaleString()}</span></div>
+      </div>
+      <div>
+        <div class="pos" style="font-weight:800;margin-bottom:6px">🔻 回収</div>
+        <div class="rep-item"><span>合計</span><span class="pos">¥${sumRec.toLocaleString()}</span></div>
+        <div class="rep-item"><span>最大</span><span class="pos">¥${(recs.length ? Math.max(...recs) : 0).toLocaleString()}</span></div>
+        <div class="rep-item"><span>最小</span><span class="pos">¥${(recs.length ? Math.min(...recs) : 0).toLocaleString()}</span></div>
+        <div class="rep-item"><span>平均</span><span class="pos">¥${(recs.length ? Math.round(sumRec/recs.length) : 0).toLocaleString()}</span></div>
+        <div class="rep-item"><span>中央値</span><span class="pos">¥${median(recs).toLocaleString()}</span></div>
+      </div>
+    </div>
+    <div class="rep-grid">
+      <div>
+        <div class="rep-item"><span>勝ち</span><span>${wins}回</span></div>
+        <div class="rep-item"><span>引き分け</span><span>${draws}回</span></div>
+        <div class="rep-item"><span>勝率</span><span>${winRate}</span></div>
+        <div class="rep-item"><span>回収率</span><span>${payRate}</span></div>
+      </div>
+      <div>
+        <div class="rep-item"><span>負け</span><span>${losses}回</span></div>
+        <div class="rep-item"><span>イベント数</span><span>${mRecs.length}件</span></div>
+        <div class="rep-item"><span>収支平均</span><span class="${totalDiff>=0?'pos':'neg'}">${fmtYen(mRecs.length ? Math.round(totalDiff/mRecs.length) : 0)}</span></div>
+        <div class="rep-item"><span>収支中央値</span><span class="${medDiff>=0?'pos':'neg'}">${fmtYen(medDiff)}</span></div>
+      </div>
+    </div>
+  `;
+
+  let gSum = 0, bSum = 0, rSum = 0, grSum = 0;
+  mRecs.forEach(r => {
+    if (r.stats) {
+      gSum += Number(r.stats.normalGames || r.stats.totalGames || 0);
+      bSum += Number(r.stats.bigCount || 0);
+      rSum += Number(r.stats.regCount || 0);
+      grSum += Number(r.stats.grapeCount || 0);
+    }
+  });
+  const brRate = (bSum + rSum) > 0 ? "1/" + (gSum / (bSum + rSum)).toFixed(1) : "1/---";
+  const grRate = grSum > 0 ? "1/" + (gSum / grSum).toFixed(1) : "1/---";
+  document.getElementById("jugglerStatsCard").innerHTML = `
+    <div style="font-weight:800;margin-bottom:6px;color:var(--yellow)">🤡 当月ジャグラー稼働データ合算</div>
+    <div class="rep-item"><span>累計個人G数</span><span>${gSum.toLocaleString()}G</span></div>
+    <div class="rep-item"><span>BIG / REG</span><span>${bSum}回 / ${rSum}回 (合算 ${brRate})</span></div>
+    <div class="rep-item"><span>ぶどう合算</span><span>${grSum}回 (${grRate})</span></div>
+  `;
+}
+
+function getFilteredChartRecords() {
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - chartRange * 86400000).toISOString().slice(0, 10);
+  return filteredRecords().filter(r => r.date >= cutoff);
+}
+
+function renderChart() {
+  document.querySelectorAll(".seg-btn").forEach(b => {
+    b.classList.toggle("active", Number(b.dataset.range) === chartRange);
+  });
+  const filtered = getFilteredChartRecords();
+  const sumInv = filtered.reduce((s, r) => s + r.invest, 0);
+  const sumRec = filtered.reduce((s, r) => s + r.recover, 0);
+  const diff = sumRec - sumInv;
+
+  const top = document.getElementById("chartTotalDiff");
+  top.textContent = fmtYen(diff);
+  top.className = diff >= 0 ? "pos" : "neg";
+
+  document.getElementById("chartInv").textContent = `¥${sumInv.toLocaleString()}`;
+  document.getElementById("chartRec").textContent = `¥${sumRec.toLocaleString()}`;
+
+  const maxBar = Math.max(sumInv, sumRec, 1);
+  document.getElementById("barInv").style.width = `${(sumInv / maxBar) * 100}%`;
+  document.getElementById("barRec").style.width = `${(sumRec / maxBar) * 100}%`;
+
+  const buckets = Array(12).fill(0);
+  filtered.forEach(r => {
+    const mIdx = Number(r.date.split("-")[1]) - 1;
+    if (mIdx >= 0 && mIdx < 12) buckets[mIdx] += (r.recover - r.invest);
+  });
+  const maxAbs = Math.max(...buckets.map(v => Math.abs(v)), 1000);
+  document.getElementById("barChartArea").innerHTML = buckets.map((v, i) => {
+    const hPct = Math.min(100, (Math.abs(v) / maxAbs) * 100);
+    return `<div class="bar-col" title="${i+1}月: ${fmtYen(v)}">
+      <div class="bar-half top">${v > 0 ? `<div class="bar-stick" style="height:${hPct}%;background:var(--blue)"></div>` : ""}</div>
+      <div class="bar-half bot">${v < 0 ? `<div class="bar-stick" style="height:${hPct}%;background:var(--red)"></div>` : ""}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderChartDetail(dtype) {
+  const panel = document.getElementById("chartDetailPanel");
+  panel.classList.remove("hidden");
+  const filtered = [...getFilteredChartRecords()].sort((a, b) => a.date.localeCompare(b.date));
+
+  if (dtype === "cum") {
+    let run = 0;
+    const pts = filtered.map(r => { run += (r.recover - r.invest); return run; });
+    const maxAbs = Math.max(...pts.map(v => Math.abs(v)), 1000);
+    const W = 300, H = 110, mid = H / 2;
+    const poly = pts.map((v, i) => {
+      const x = pts.length === 1 ? W / 2 : (i / (pts.length - 1)) * W;
+      const y = mid - (v / maxAbs) * (mid - 10);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+    panel.innerHTML = `
+      <div style="font-weight:800;margin-bottom:8px">📈 累積収支推移（最終: ${fmtYen(run)}）</div>
+      ${pts.length === 0 ? '<div style="color:var(--sub)">データなし</div>' : `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:110px">
+          <line x1="0" y1="${mid}" x2="${W}" y2="${mid}" stroke="#3a3a3c" stroke-dasharray="3,3"/>
+          <polyline fill="none" stroke="#2f80ed" stroke-width="2.5" points="${poly}"/>
+        </svg>
+      `}
+    `;
+  } else if (dtype === "rank") {
+    const map = {};
+    filtered.forEach(r => {
+      const k = r.machine || "不明";
+      if (!map[k]) map[k] = { diff: 0, wins: 0, cnt: 0 };
+      const d = r.recover - r.invest;
+      map[k].diff += d; map[k].cnt++; if (d > 0) map[k].wins++;
+    });
+    const sorted = Object.entries(map).sort((a, b) => b[1].diff - a[1].diff);
+    panel.innerHTML = `
+      <div style="font-weight:800;margin-bottom:8px">🏆 機種別収支・勝率ランキング</div>
+      ${sorted.length === 0 ? '<div style="color:var(--sub)">データなし</div>' : sorted.map(([m, o]) => `
+        <div class="rep-item">
+          <span>${m} (${o.cnt}戦 / 勝率${Math.round(o.wins/o.cnt*100)}%)</span>
+          <span class="${o.diff>=0?'pos':'neg'}">${fmtYen(o.diff)}</span>
+        </div>
+      `).join("")}
+    `;
+  } else if (dtype === "events") {
+    const w = filtered.filter(r => r.recover > r.invest).length;
+    const l = filtered.filter(r => r.recover < r.invest).length;
+    const dr = filtered.filter(r => r.recover === r.invest).length;
+    panel.innerHTML = `
+      <div style="font-weight:800;margin-bottom:8px">📊 イベント勝敗内訳</div>
+      <div class="rep-item"><span>総実戦数</span><span>${filtered.length}件</span></div>
+      <div class="rep-item"><span>勝ち</span><span class="pos">${w}回</span></div>
+      <div class="rep-item"><span>負け</span><span class="neg">${l}回</span></div>
+      <div class="rep-item"><span>引き分け</span><span>${dr}回</span></div>
+    `;
+  }
+}
+
+function updateKeypadUI() {
+  const val = kpMode === "invest" ? draftInvest : draftRecover;
+  const disp = document.getElementById("keypadAmtDisplay");
+  disp.textContent = `¥${val.toLocaleString()}`;
+  disp.className = "amt-display " + (kpMode === "invest" ? "neg" : "pos");
+  document.getElementById("pillInvest").classList.toggle("active", kpMode === "invest");
+  document.getElementById("pillRecover").classList.toggle("active", kpMode === "recover");
+}
+
+function openEntryModal(recToEdit = null) {
+  const sel = document.getElementById("inMachine");
+  sel.innerHTML = allTags().map(t => `<option value="${t}">${t}</option>`).join("");
+
+  if (recToEdit) {
+    editingId = recToEdit.id;
+    document.getElementById("entryModalTitle").textContent = "イベント編集";
+    document.getElementById("inDate").value = recToEdit.date;
+    if (!Array.from(sel.options).some(o => o.value === recToEdit.machine)) {
+      sel.innerHTML += `<option value="${recToEdit.machine}">${recToEdit.machine}</option>`;
+    }
+    sel.value = recToEdit.machine;
+    document.getElementById("inMemo").value = recToEdit.memo || "";
+    draftInvest = recToEdit.invest;
+    draftRecover = recToEdit.recover;
+    draftStats = recToEdit.stats || null;
+  } else {
+    editingId = null;
+    document.getElementById("entryModalTitle").textContent = "新規イベント";
+    document.getElementById("inDate").value = selectedDate;
+    document.getElementById("inMemo").value = "";
+    draftInvest = 0;
+    draftRecover = 0;
+    draftStats = null;
+  }
+  kpMode = "invest";
+  document.getElementById("pasteFallbackWrap").classList.add("hidden");
+  updateKeypadUI();
+  document.getElementById("entryModal").classList.add("open");
+}
+
+function applyJsonItems(rawStr) {
+  const parsed = JSON.parse(rawStr);
+  const items = Array.isArray(parsed) ? parsed : [parsed];
+  let added = 0;
+  items.forEach(item => {
+    const inv = Number(item.money?.investYen ?? item.investYen ?? 0);
+    const rec = Number(item.money?.recoverYen ?? item.recoverYen ?? 0);
+    appData.records.push({
+      id: "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+      date: item.date || selectedDate,
+      machine: item.machineName || "マイジャグラーV",
+      invest: inv,
+      recover: rec,
+      memo: item.memo || "",
+      stats: item.stats || null
+    });
+    added++;
+  });
+  saveData();
+  return added;
+}
+
+function renderAll() {
+  ["calendar", "list", "report", "chart", "settings"].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle("hidden", activeTab !== t);
+  });
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+  document.getElementById("setStartDay").value = String(appData.startDayOfWeek || 0);
+  if (activeTab === "calendar") renderCalendar();
+  if (activeTab === "list") renderList();
+  if (activeTab === "report") renderReport();
+  if (activeTab === "chart") renderChart();
+}
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const act = btn.dataset.action;
+
+  if (act === "nav") { activeTab = btn.dataset.tab; renderAll(); }
+  else if (act === "prev-month") { curMonth--; if (curMonth < 1) { curMonth = 12; curYear--; } renderAll(); }
+  else if (act === "next-month") { curMonth++; if (curMonth > 12) { curMonth = 1; curYear++; } renderAll(); }
+  else if (act === "select-day") { selectedDate = btn.dataset.date; renderCalendar(); }
+  else if (act === "open-entry") { openEntryModal(null); }
+  else if (act === "edit-rec") {
+    if (e.target.dataset.action === "del-rec") return;
+    const rec = appData.records.find(r => r.id === btn.dataset.id);
+    if (rec) openEntryModal(rec);
+  } else if (act === "close-entry") { document.getElementById("entryModal").classList.remove("open"); }
+  else if (act === "set-kp-mode") { kpMode = btn.dataset.mode; updateKeypadUI(); }
+  else if (act === "kp") {
+    const k = btn.dataset.k;
+    let cur = String(kpMode === "invest" ? draftInvest : draftRecover);
+    if (k === "del") cur = cur.slice(0, -1) || "0";
+    else cur = (cur === "0" ? "" : cur) + k;
+    const num = Math.min(9999999, Number(cur) || 0);
+    if (kpMode === "invest") draftInvest = num; else draftRecover = num;
+    updateKeypadUI();
+  } else if (act === "save-entry") {
+    const dateVal = document.getElementById("inDate").value || selectedDate;
+    const machineVal = document.getElementById("inMachine").value;
+    const memoVal = document.getElementById("inMemo").value.trim();
+    if (editingId) {
+      const idx = appData.records.findIndex(r => r.id === editingId);
+      if (idx >= 0) {
+        appData.records[idx] = { ...appData.records[idx], date: dateVal, machine: machineVal, invest: draftInvest, recover: draftRecover, memo: memoVal, stats: draftStats };
+      }
+    } else {
+      appData.records.push({
+        id: "rec_" + Date.now(), date: dateVal, machine: machineVal,
+        invest: draftInvest, recover: draftRecover, memo: memoVal, stats: draftStats
+      });
+    }
+    selectedDate = dateVal;
+    saveData();
+    document.getElementById("entryModal").classList.remove("open");
+    renderAll();
+    showToast(editingId ? "イベントを更新しました" : "収支を登録しました");
+  } else if (act === "paste-json-entry") {
+    const handleText = txt => {
+      try {
+        const parsed = JSON.parse(txt);
+        if (Array.isArray(parsed)) {
+          const cnt = applyJsonItems(txt);
+          document.getElementById("entryModal").classList.remove("open");
+          renderAll(); showToast(`${cnt}台分のデータを一括登録しました`);
+        } else {
+          document.getElementById("inDate").value = parsed.date || selectedDate;
+          const mSel = document.getElementById("inMachine");
+          const mName = parsed.machineName || "マイジャグラーV";
+          if (!Array.from(mSel.options).some(o => o.value === mName)) {
+            mSel.innerHTML += `<option value="${mName}">${mName}</option>`;
+          }
+          mSel.value = mName;
+          draftInvest = Number(parsed.money?.investYen || 0);
+          draftRecover = Number(parsed.money?.recoverYen || 0);
+          draftStats = parsed.stats || null;
+          document.getElementById("inMemo").value = parsed.memo || "";
+          updateKeypadUI(); showToast("実戦データを自動入力しました");
+        }
+      } catch (err) { document.getElementById("pasteFallbackWrap").classList.remove("hidden"); }
+    };
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(handleText).catch(() => document.getElementById("pasteFallbackWrap").classList.remove("hidden"));
+    } else {
+      document.getElementById("pasteFallbackWrap").classList.remove("hidden");
+    }
+  } else if (act === "apply-paste-fallback") {
+    try {
+      const cnt = applyJsonItems(document.getElementById("pasteFallbackInput").value.trim());
+      document.getElementById("entryModal").classList.remove("open");
+      renderAll(); showToast(`${cnt}件取り込みました`);
+    } catch (e) { showToast("JSONの形式を確認してください"); }
+  } else if (act === "del-rec") {
+    e.stopPropagation();
+    appData.records = appData.records.filter(r => r.id !== btn.dataset.id);
+    saveData(); renderAll(); showToast("削除しました");
+  } else if (act === "toggle-sort") {
+    sortMode = sortMode === "date_desc" ? "date_asc" : (sortMode === "date_asc" ? "diff_desc" : "date_desc");
+    renderList();
+  } else if (act === "toggle-tag-filter") {
+    document.getElementById("filterTagList").innerHTML = allTags().map(t =>
+      `<button data-action="apply-filter" data-tag="${t}" style="background:var(--card2);border:none;border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer">${t}</button>`
+    ).join("");
+    document.getElementById("filterModal").classList.add("open");
+  } else if (act === "apply-filter") {
+    filterTag = btn.dataset.tag;
+    document.getElementById("filterModal").classList.remove("open");
+    renderAll();
+  } else if (act === "clear-filter") { filterTag = ""; renderAll(); }
+  else if (act === "close-filter") { document.getElementById("filterModal").classList.remove("open"); }
+  else if (act === "chart-range") { chartRange = Number(btn.dataset.range); renderChart(); }
+  else if (act === "open-chart-detail") { renderChartDetail(btn.dataset.dtype); }
+  else if (act === "import-bulk-json") {
+    try {
+      const cnt = applyJsonItems(document.getElementById("bulkJsonInput").value.trim());
+      document.getElementById("bulkJsonInput").value = "";
+      renderAll(); showToast(`${cnt}件のデータを一括取り込みしました`);
+    } catch (e) { showToast("JSON形式が正しくありません"); }
+  } else if (act === "add-custom-tag") {
+    const val = document.getElementById("newTagInput").value.trim();
+    if (val && !allTags().includes(val)) {
+      appData.customTags.push(val);
+      document.getElementById("newTagInput").value = "";
+      saveData(); showToast(`タグ「${val}」を追加しました`);
+    }
+  } else if (act === "export-backup") {
+    const out = JSON.stringify(appData.records, null, 2);
+    if (navigator.share) navigator.share({ title: "ジャグラー収支バックアップ", text: out }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(out);
+    showToast("バックアップJSONを出力しました");
+  } else if (act === "load-sample") {
+    const ym = `${curYear}-${String(curMonth).padStart(2,"0")}`;
+    appData.records.push(
+      { id: "s1_" + Date.now(), date: `${ym}-06`, machine: "マイジャグラーV", invest: 56000, recover: 60000, memo: "個人4200G B:18 R:16 ぶどう1/5.72", stats: { normalGames: 4200, bigCount: 18, regCount: 16, grapeCount: 734 } },
+      { id: "s2_" + Date.now(), date: `${ym}-13`, machine: "ゴーゴージャグラー3", invest: 50000, recover: 24000, memo: "個人2800G B:9 R:11 ぶどう1/6.18", stats: { normalGames: 2800, bigCount: 9, regCount: 11, grapeCount: 453 } }
+    );
+    saveData(); renderAll(); showToast("サンプルデータを投入しました");
+  } else if (act === "clear-all") {
+    appData.records = []; saveData(); renderAll(); showToast("全データを初期化しました");
+  }
+});
+
+document.addEventListener("change", e => {
+  if (e.target.dataset.action === "change-setting") {
+    appData.startDayOfWeek = Number(e.target.value) || 0;
+    saveData(); renderAll();
+  }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.dataset.action === "search") renderList();
+});
+
+loadData();
+renderAll();
+</script>
+</body>
+</html>
