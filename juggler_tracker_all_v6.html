@@ -1,160 +1,1250 @@
--- ==========================================
--- 群馬厳選10店舗ジャグラーDB 初期構築SQL（控え用）
--- ==========================================
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GUNMA JUGGLER DB v8.2 | 群馬10店舗・設定推測＆台番カルテ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d26;
+    --card-sub: #222633;
+    --border: #2e3446;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #ef4444;
+    --accent-soft: rgba(239, 68, 68, 0.15);
+    --green: #10b981;
+    --blue: #3b82f6;
+    --amber: #f59e0b;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0 0 84px 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  header {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(15, 17, 23, 0.94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .brand { font-weight: 800; font-size: 15px; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px; }
+  .header-badges { display: flex; align-items: center; gap: 6px; }
+  .badge-db {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: var(--card-sub); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge-db.ok { border-color: var(--green); color: var(--green); }
+  .badge-db.err { border-color: var(--accent); color: var(--accent); }
+  .badge-admin {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: rgba(239, 68, 68, 0.2); border: 1px solid var(--accent); color: #fca5a5;
+    font-weight: 700; display: none;
+  }
 
--- 0. 管理者キー設定用テーブル（一般ユーザーからは閲覧不可）
-CREATE TABLE IF NOT EXISTS app_config (
-  key_name TEXT PRIMARY KEY,
-  secret_value TEXT NOT NULL
-);
+  .container { max-width: 680px; margin: 0 auto; padding: 12px; }
+  .tab-page { display: none; }
+  .tab-page.active { display: block; }
 
-INSERT INTO app_config (key_name, secret_value)
-VALUES ('admin_secret', 'ADMIN-GUNMA-9999')
-ON CONFLICT (key_name) DO UPDATE SET secret_value = EXCLUDED.secret_value;
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700; color: var(--muted);
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+  }
 
-ALTER TABLE app_config ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Deny all direct access to app_config" ON app_config FOR ALL USING (false);
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; background: var(--card-sub); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 10px; font-size: 14px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--blue); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 
--- ------------------------------------------
--- 1. 店舗データ：公式台番マスタ（管理者権限のみ更新可）
--- ------------------------------------------
-CREATE TABLE IF NOT EXISTS hall_unit_map (
-  hall_id TEXT NOT NULL,           -- 店舗ID（例: maruhan_maebashi_inter）
-  unit_no INTEGER NOT NULL,        -- 台番（例: 961）
-  machine_code TEXT NOT NULL,      -- 機種コード（例: gogo3, my5, my6, neo_im）
-  area_note TEXT DEFAULT '',       -- 位置メモ（例: 角台, トイレ側, 円形島）
-  updated_at TIMESTAMPTZ DEFAULT NOW(),
-  PRIMARY KEY (hall_id, unit_no)
-);
+  /* 打ち始めモード切り替えスイッチ */
+  .mode-switch {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: var(--bg); padding: 4px; border-radius: 10px;
+    border: 1px solid var(--border); margin-bottom: 10px;
+  }
+  .mode-btn {
+    border: none; border-radius: 7px; padding: 8px 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    background: transparent; color: var(--muted); transition: 0.15s;
+  }
+  .mode-btn.active {
+    background: var(--blue); color: #fff; box-shadow: 0 2px 8px rgba(59,130,246,0.35);
+  }
+  .mid-start-panel {
+    display: none; background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 9px; padding: 9px; margin-bottom: 8px;
+  }
+  .mid-start-panel.show { display: block; }
 
-ALTER TABLE hall_unit_map ENABLE ROW LEVEL SECURITY;
+  /* 台番カルテバナー */
+  .karte-box {
+    margin-top: 8px; padding: 10px; border-radius: 8px;
+    background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.35);
+    font-size: 12px;
+  }
+  .karte-box.empty {
+    background: var(--card-sub); border-color: var(--border); color: var(--muted);
+  }
+  .karte-row {
+    display: flex; justify-content: space-between; padding: 5px 0;
+    border-bottom: 1px dashed rgba(255,255,255,0.08);
+  }
+  .karte-row:last-child { border-bottom: none; }
 
-CREATE POLICY "Public read hall_unit_map"
-  ON hall_unit_map FOR SELECT USING (true);
+  /* カウンターボタン */
+  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .cnt-btn {
+    background: var(--card-sub); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 10px; text-align: center;
+    cursor: pointer; user-select: none; position: relative;
+  }
+  .cnt-btn:active { transform: scale(0.97); }
+  .cnt-btn.big { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.12); }
+  .cnt-btn.reg { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); }
+  .cnt-btn.grape { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); }
+  .cnt-btn.cherry { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.12); }
+  .cnt-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .cnt-val { font-size: 26px; font-weight: 800; margin: 2px 0; }
+  .cnt-prob { font-size: 12px; color: var(--text); font-weight: 600; }
+  .cnt-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .minus-chip {
+    position: absolute; top: 6px; right: 6px;
+    background: rgba(0,0,0,0.45); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 6px; padding: 2px 7px; font-size: 11px;
+  }
 
-CREATE POLICY "Block direct write hall_unit_map"
-  ON hall_unit_map FOR ALL USING (false) WITH CHECK (false);
+  /* 設定推測バー */
+  .est-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
+  .est-s { width: 42px; font-weight: 700; }
+  .est-bar-bg { flex: 1; height: 10px; background: var(--card-sub); border-radius: 999px; overflow: hidden; }
+  .est-bar-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width 0.25s; }
+  .est-bar-fill.high { background: var(--accent); }
+  .est-pct { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 
--- ------------------------------------------
--- 2. 個人の実戦データ＋収支管理
--- ------------------------------------------
-CREATE TABLE IF NOT EXISTS play_logs (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  group_code TEXT NOT NULL,        -- グループ合言葉（秘密の部屋ID）
-  user_id TEXT NOT NULL,           -- 端末識別ID
-  play_date DATE NOT NULL,         -- 実戦日
-  hall_id TEXT NOT NULL,           -- 店舗ID
-  unit_no INTEGER NOT NULL,        -- 台番
-  machine_code TEXT NOT NULL,      -- その日に打った機種（スナップショット固定）
-  my_games INTEGER DEFAULT 0,      -- 個人回転数
-  big_count INTEGER DEFAULT 0,     -- BIG回数
-  reg_count INTEGER DEFAULT 0,     -- REG回数
-  grape_count INTEGER DEFAULT 0,   -- ぶどう回数
-  cherry_count INTEGER DEFAULT 0,  -- チェリー回数
-  invest_yen INTEGER DEFAULT 0,    -- 投資金額（円）
-  recover_coins INTEGER DEFAULT 0, -- 回収枚数（枚）
-  profit_yen INTEGER DEFAULT 0,    -- 収支（円）
-  est_setting INTEGER,             -- 最有力推定設定（1〜6）
-  high_prob NUMERIC(5,2),          -- 設定5・6期待度（%）
-  memo TEXT DEFAULT '',            -- 個人メモ
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
+  .btn {
+    width: 100%; padding: 11px; border-radius: 9px; border: none;
+    font-weight: 700; font-size: 14px; cursor: pointer;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-danger { background: var(--accent); color: #fff; }
+  .btn-green { background: var(--green); color: #062118; }
+  .btn-sub { background: var(--card-sub); color: var(--text); border: 1px solid var(--border); }
 
-CREATE INDEX IF NOT EXISTS idx_play_logs_group ON play_logs (group_code, play_date DESC);
-CREATE INDEX IF NOT EXISTS idx_play_logs_unit ON play_logs (hall_id, unit_no, play_date DESC);
+  /* ボトムナビ（一般3タブ / 管理者4タブ動的切替） */
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: rgba(20, 23, 31, 0.96); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+  nav.bottom-nav.admin-mode {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .nav-item {
+    background: none; border: none; color: var(--muted);
+    font-size: 11px; font-weight: 600; display: flex; flex-direction: column;
+    align-items: center; gap: 3px; cursor: pointer; padding: 4px 0;
+  }
+  .nav-item.active { color: var(--blue); }
+  .nav-item.admin-tab { display: none; color: #fca5a5; }
+  nav.bottom-nav.admin-mode .nav-item.admin-tab { display: flex; }
+  .nav-item.admin-tab.active { color: var(--accent); }
+  .nav-icon { font-size: 18px; }
 
-ALTER TABLE play_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow group access play_logs" ON play_logs FOR ALL USING (true) WITH CHECK (true);
+  .pill {
+    display: inline-block; padding: 2px 7px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; background: var(--card-sub);
+  }
+  .pill.high { background: var(--accent-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+  .pill.plus { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+  .pill.minus { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .toast {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    background: #1e293b; border: 1px solid var(--blue); color: #fff;
+    padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    z-index: 99; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+  }
+</style>
+</head>
+<body>
 
--- ------------------------------------------
--- 3. 店舗ごとの公開データ（閉店後データ・台番カルテ）
--- ------------------------------------------
-CREATE TABLE IF NOT EXISTS public_unit_logs (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  group_code TEXT NOT NULL,        -- 登録グループ合言葉（'OFFICIAL' またはグループID）
-  play_date DATE NOT NULL,         -- 対象日付
-  hall_id TEXT NOT NULL,           -- 店舗ID
-  unit_no INTEGER NOT NULL,        -- 台番
-  machine_code TEXT NOT NULL,      -- その日の機種（スナップショット固定）
-  total_games INTEGER DEFAULT 0,   -- 総回転数（通常中スタート）
-  big_count INTEGER DEFAULT 0,     -- BB回数
-  reg_count INTEGER DEFAULT 0,     -- RB回数
-  est_setting INTEGER,             -- 推定設定（1〜6）
-  high_prob NUMERIC(5,2),          -- 設定5・6期待度（%）
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE (group_code, play_date, hall_id, unit_no)
-);
+<header>
+  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.2</span></div>
+  <div class="header-badges">
+    <span id="adminModeBadge" class="badge-admin">🛡️ 管理者</span>
+    <span id="dbStatusBadge" class="badge-db">DB未接続</span>
+  </div>
+</header>
+<div id="toast" class="toast"></div>
 
-CREATE INDEX IF NOT EXISTS idx_public_logs_unit ON public_unit_logs (hall_id, unit_no, play_date DESC);
+<div class="container">
 
-ALTER TABLE public_unit_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow read public_unit_logs" ON public_unit_logs FOR SELECT USING (true);
+  <!-- ==================== 1. 実戦カウンター＆台番カルテ（一般・管理者共通） ==================== -->
+  <section id="tab-play" class="tab-page active">
+    <div class="card">
+      <div class="card-title">
+        <span>📍 ホール・台番指定（公式マスタ自動照合）</span>
+        <span id="groupBadge" style="font-size:11px;color:var(--green);"></span>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>店舗（群馬厳選10店舗）</label>
+          <select id="playHall" onchange="onHallOrUnitChange()"></select>
+        </div>
+        <div>
+          <label>台番号（半角数字）</label>
+          <input type="number" id="playUnitNo" placeholder="例: 964" inputmode="numeric" oninput="onHallOrUnitChange()">
+        </div>
+      </div>
+      <div>
+        <label>機種名（マスタ自動セット／入替時は自由変更可）</label>
+        <select id="playMachine" onchange="recalcAll()"></select>
+      </div>
+      <div id="unitKartePreview" class="karte-box empty">
+        店舗と台番号を入力すると、公式マスタの機種と過去の台番カルテ（BB/RB/推定設定）がここに表示されます。
+      </div>
+    </div>
 
--- ------------------------------------------
--- 4. グループ専用・店舗攻略メモ
--- ------------------------------------------
-CREATE TABLE IF NOT EXISTS hall_memos (
-  group_code TEXT NOT NULL,
-  hall_id TEXT NOT NULL,
-  memo_text TEXT DEFAULT '',
-  updated_at TIMESTAMPTZ DEFAULT NOW(),
-  PRIMARY KEY (group_code, hall_id)
-);
+    <!-- 打ち始めモード＆回転数・収支入力 -->
+    <div class="card">
+      <div class="card-title">
+        <span>⏱ 打ち始め条件 ＆ 収支トラッキング</span>
+        <span id="exchangeRateLabel" style="font-size:11px;color:var(--amber);">5.56枚交換</span>
+      </div>
 
-ALTER TABLE hall_memos ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow group access hall_memos" ON hall_memos FOR ALL USING (true) WITH CHECK (true);
+      <!-- 朝イチ0G vs 途中から 切り替えスイッチ -->
+      <div class="mode-switch">
+        <button type="button" id="btnModeZero" class="mode-btn active" onclick="setPlayMode('zero')">🌅 朝イチ 0Gから</button>
+        <button type="button" id="btnModeMid" class="mode-btn" onclick="setPlayMode('mid')">🔄 途中から打ち始め</button>
+      </div>
 
--- ------------------------------------------
--- 5. 管理者専用：公式台番マスタ一括更新関数（RPC）
--- ------------------------------------------
-CREATE OR REPLACE FUNCTION admin_upsert_unit_map(
-  p_admin_secret TEXT,
-  p_hall_id TEXT,
-  p_start_unit INTEGER,
-  p_end_unit INTEGER,
-  p_machine_code TEXT,
-  p_area_note TEXT DEFAULT ''
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-  v_valid_secret TEXT;
-  v_count INTEGER := 0;
-  i INTEGER;
-BEGIN
-  SELECT secret_value INTO v_valid_secret FROM app_config WHERE key_name = 'admin_secret';
-  
-  IF p_admin_secret IS NULL OR p_admin_secret <> v_valid_secret THEN
-    RAISE EXCEPTION '管理者キーが一致しません。公式マスタは更新できません。';
-  END IF;
+      <!-- 途中からモードの時だけ展開する前任者データ入力欄 -->
+      <div id="midStartPanel" class="mid-start-panel">
+        <div style="font-size:11px;font-weight:700;color:#fbbf24;margin-bottom:6px;">
+          📌 着席時点の台データ（前任者分＋自分のボーナスを合算して設定推測）
+        </div>
+        <div class="grid-3">
+          <div>
+            <label>打ち始め総G</label>
+            <input type="number" id="startG" value="0" inputmode="numeric" oninput="recalcAll()">
+          </div>
+          <div>
+            <label>打ち始めBIG</label>
+            <input type="number" id="startBig" value="0" inputmode="numeric" oninput="recalcAll()">
+          </div>
+          <div>
+            <label>打ち始めREG</label>
+            <input type="number" id="startReg" value="0" inputmode="numeric" oninput="recalcAll()">
+          </div>
+        </div>
+      </div>
 
-  FOR i IN p_start_unit..p_end_unit LOOP
-    INSERT INTO hall_unit_map (hall_id, unit_no, machine_code, area_note, updated_at)
-    VALUES (p_hall_id, i, p_machine_code, p_area_note, NOW())
-    ON CONFLICT (hall_id, unit_no)
-    DO UPDATE SET
-      machine_code = EXCLUDED.machine_code,
-      area_note = CASE WHEN EXCLUDED.area_note <> '' THEN EXCLUDED.area_note ELSE hall_unit_map.area_note END,
-      updated_at = NOW();
-    v_count := v_count + 1;
-  END LOOP;
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>現在の総回転数 (G)</label>
+          <input type="number" id="currentG" value="0" inputmode="numeric" oninput="recalcAll()">
+        </div>
+        <div>
+          <label>自分の個人回転数</label>
+          <input type="text" id="myGamesDisp" value="0 G" readonly style="font-weight:700;color:var(--blue);">
+        </div>
+      </div>
 
-  RETURN jsonb_build_object('status', 'ok', 'updated_units', v_count);
-END;
-$$;
+      <div class="grid-3">
+        <div>
+          <label>投資金額 (円)</label>
+          <input type="number" id="investYen" value="0" step="1000" inputmode="numeric" oninput="recalcAll()">
+        </div>
+        <div>
+          <label>回収枚数 (枚)</label>
+          <input type="number" id="recoverCoins" value="0" inputmode="numeric" oninput="recalcAll()">
+        </div>
+        <div>
+          <label>現在収支</label>
+          <input type="text" id="profitDisp" value="±0円" readonly style="font-weight:700;">
+        </div>
+      </div>
+    </div>
 
--- ------------------------------------------
--- 6. 初期データ投入：解析済みのマルハン台番マスタ
--- ------------------------------------------
--- マルハンメガシティ前橋インター（Sゴーゴージャグラー3KA 30台）
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_maebashi_inter', 961, 980, 'gogo3', 'ゴゴ3島');
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_maebashi_inter', 1018, 1027, 'gogo3', 'ゴゴ3島');
+    <!-- 小役・ボーナスカウンター -->
+    <div class="counter-grid">
+      <div class="cnt-btn big" onclick="addCount('big', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addCount('big', -1)">-1</span>
+        <div class="cnt-label">自分 BIG (BB)</div>
+        <div class="cnt-val" id="valBig">0</div>
+        <div class="cnt-prob" id="probBig">1/---</div>
+        <div class="cnt-sub" id="totalBigSub">台累計: 0回</div>
+      </div>
+      <div class="cnt-btn reg" onclick="addCount('reg', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addCount('reg', -1)">-1</span>
+        <div class="cnt-label">自分 REG (RB)</div>
+        <div class="cnt-val" id="valReg">0</div>
+        <div class="cnt-prob" id="probReg">1/---</div>
+        <div class="cnt-sub" id="totalRegSub">台累計: 0回</div>
+      </div>
+      <div class="cnt-btn grape" onclick="addCount('grape', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addCount('grape', -1)">-1</span>
+        <div class="cnt-label">ぶどう / ベル</div>
+        <div class="cnt-val" id="valGrape">0</div>
+        <div class="cnt-prob" id="probGrape">1/---</div>
+        <div class="cnt-sub">個人G基準</div>
+      </div>
+      <div class="cnt-btn cherry" onclick="addCount('cherry', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addCount('cherry', -1)">-1</span>
+        <div class="cnt-label">チェリー</div>
+        <div class="cnt-val" id="valCherry">0</div>
+        <div class="cnt-prob" id="probCherry">1/---</div>
+        <div class="cnt-sub">個人G基準</div>
+      </div>
+    </div>
 
--- マルハン太田新道町店（フロアマップ確定分 18台）
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_ota_shindocho', 740, 750, 'funky2', '中央島');
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_ota_shindocho', 785, 800, 'gogo3', '円形島付近');
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_ota_shindocho', 820, 827, 'my6', '通路側');
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_ota_shindocho', 860, 866, 'my6', 'トイレ側角列');
-SELECT admin_upsert_unit_map('ADMIN-GUNMA-9999', 'maruhan_ota_shindocho', 867, 871, 'my5', 'トイレ側列');
+    <!-- 設定推測結果 -->
+    <div class="card">
+      <div class="card-title">
+        <span>📊 設定推測（台累計ボーナス＋個人小役）</span>
+        <span id="combProbBadge" class="pill">台合算 1/---</span>
+      </div>
+      <div id="settingBars"></div>
+      <div style="margin-top:10px;display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+        <button class="btn btn-primary" onclick="savePlayLog()">☁️ 実戦＆収支をDB保存</button>
+        <button class="btn btn-sub" onclick="resetCounter()">リセット</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. 店舗情報＆台番過去カルテ閲覧（一般利用者メイン画面） ==================== -->
+  <section id="tab-halls" class="tab-page">
+    <div class="card">
+      <div class="card-title"><span>🏯 群馬厳選10店舗・公式台番マップ</span></div>
+      <select id="guideHallSelect" onchange="renderHallGuide()" style="margin-bottom:10px;"></select>
+      <div id="hallGuideDetail"></div>
+    </div>
+
+    <!-- 利用者向け：店舗別の過去データ（台番カルテ）閲覧・台番絞り込み -->
+    <div class="card">
+      <div class="card-title">
+        <span>📈 この店舗の過去データ・高設定カルテ</span>
+        <button class="btn-sub" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="loadHallPublicHistory()">更新</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>台番号で絞り込み（空欄で全履歴）</label>
+          <input type="number" id="filterUnitInput" placeholder="例: 964" inputmode="numeric" oninput="loadHallPublicHistory()">
+        </div>
+        <div>
+          <label>表示フィルタ</label>
+          <select id="filterHighOnly" onchange="loadHallPublicHistory()">
+            <option value="all">すべて表示（日付順）</option>
+            <option value="high">推定設定5・6のみ表示</option>
+          </select>
+        </div>
+      </div>
+      <div id="hallPublicHistoryList" style="font-size:12px;color:var(--muted);">読み込み中...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🔒 グループ専用・店舗クセ／特定日メモ</span></div>
+      <textarea id="hallGroupMemo" rows="3" placeholder="例：7のつく日はゴゴ3の961〜966並びが強い。朝イチ抽選は9:30締切。"></textarea>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="saveHallMemo()">グループ攻略メモを保存</button>
+    </div>
+  </section>
+
+  <!-- ==================== 3. 収支履歴 ＆ DB・管理者ログイン ==================== -->
+  <section id="tab-settings" class="tab-page">
+    <div class="card">
+      <div class="card-title">
+        <span>💰 グループ実戦収支＆戦績サマリー</span>
+        <button class="btn-sub" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="loadPlayLogsList()">再読込</button>
+      </div>
+      <div id="summaryStats" class="grid-3" style="margin-bottom:10px;text-align:center;"></div>
+      <div id="playLogsList" style="font-size:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>☁️ Supabase クラウド接続 ＆ 秘密の部屋（合言葉）</span></div>
+      <div style="margin-bottom:8px;">
+        <label>Supabase Project URL</label>
+        <input type="text" id="cfgUrl" placeholder="https://xxxxxxxxxxxx.supabase.co">
+      </div>
+      <div style="margin-bottom:8px;">
+        <label>Supabase Publishable key</label>
+        <input type="password" id="cfgKey" placeholder="sb_publishable_...">
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>グループ合言葉（秘密の部屋ID：仲間と同じ文字列を設定）</label>
+        <input type="text" id="cfgGroup" placeholder="例: GUNMA-777">
+      </div>
+      <button class="btn btn-green" onclick="saveDbConfig()">接続設定を保存して同期</button>
+    </div>
+
+    <!-- 管理者ログイン入口 -->
+    <div class="card" style="border-color: rgba(239,68,68,0.35);">
+      <div class="card-title"><span style="color:#fca5a5;">🛡️ 管理者モード切替（データ登録・マスタ更新用）</span></div>
+      <p style="font-size:11px;color:var(--muted);margin:0 0 8px 0;">
+        管理者キーを入力すると、下部メニューに「🛡️ 管理（台カルテ登録・台番マスタ更新）」タブが解放されます。
+      </p>
+      <div class="grid-2">
+        <input type="password" id="adminSecretInput" placeholder="管理者キーを入力">
+        <button id="btnAdminLogin" class="btn btn-danger" onclick="toggleAdminMode()">管理者モードを有効化</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. 管理者専用タブ（認証時のみ表示） ==================== -->
+  <section id="tab-admin" class="tab-page">
+    <div class="card" style="border-color: rgba(239,68,68,0.45);">
+      <div class="card-title"><span style="color:#fca5a5;">📥 管理者専用：店舗公開データ（台カルテ）登録</span></div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>対象店舗</label>
+          <select id="pubHall"></select>
+        </div>
+        <div>
+          <label>対象日付</label>
+          <input type="date" id="pubDate">
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <div>
+          <label>台番号</label>
+          <input type="number" id="pubUnitNo" placeholder="964" oninput="autoFillPublicMachine()">
+        </div>
+        <div>
+          <label>機種（マスタ自動）</label>
+          <select id="pubMachine"></select>
+        </div>
+        <div>
+          <label>総回転数 (G)</label>
+          <input type="number" id="pubTotalG" placeholder="8499">
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label>BB回数</label>
+          <input type="number" id="pubBig" placeholder="43">
+        </div>
+        <div>
+          <label>RB回数</label>
+          <input type="number" id="pubReg" placeholder="33">
+        </div>
+      </div>
+      <button class="btn btn-green" onclick="saveSinglePublicLog()">1台分の台カルテを登録</button>
+
+      <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:10px;">
+        <div class="card-title">
+          <span>⚡ スクショ解析データ一括取り込み（CSV形式）</span>
+          <span style="font-size:11px;color:var(--muted);">台番,総G,BB,RB</span>
+        </div>
+        <textarea id="bulkCsvInput" rows="5" placeholder="961,6903,25,20&#10;962,8642,31,31&#10;963,8992,35,29&#10;964,8499,43,33"></textarea>
+        <button class="btn btn-primary" style="margin-top:8px;" onclick="saveBulkPublicLogs()">一括インポート実行</button>
+      </div>
+    </div>
+
+    <div class="card" style="border-color: rgba(239,68,68,0.45);">
+      <div class="card-title"><span style="color:#fca5a5;">🗺️ 管理者専用：公式台番マスタ一括更新（新台入替用）</span></div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>対象店舗</label>
+          <select id="adminHallSelect"></select>
+        </div>
+        <div>
+          <label>配置機種</label>
+          <select id="adminMachineSelect"></select>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <div>
+          <label>開始台番</label>
+          <input type="number" id="adminStartUnit" placeholder="961">
+        </div>
+        <div>
+          <label>終了台番</label>
+          <input type="number" id="adminEndUnit" placeholder="980">
+        </div>
+        <div>
+          <label>島・位置メモ</label>
+          <input type="text" id="adminAreaNote" placeholder="ゴゴ3島">
+        </div>
+      </div>
+      <button class="btn btn-danger" onclick="adminUpdateUnitMap()">公式台番マスタを更新実行</button>
+    </div>
+  </section>
+
+</div>
+
+<nav id="bottomNav" class="bottom-nav">
+  <button class="nav-item active" onclick="switchTab('play', this)"><span class="nav-icon">🎰</span>実戦</button>
+  <button class="nav-item" onclick="switchTab('halls', this)"><span class="nav-icon">🏯</span>店舗情報</button>
+  <button class="nav-item" onclick="switchTab('settings', this)"><span class="nav-icon">⚙️</span>収支/設定</button>
+  <button class="nav-item admin-tab" onclick="switchTab('admin', this)"><span class="nav-icon">🛡️</span>管理</button>
+</nav>
+
+<script>
+// ==========================================
+// 1. 群馬厳選10店舗マスタ
+// ==========================================
+const GUNMA_HALLS = [
+  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 5.56, eventDays: '7のつく日・27日', note: '大型旗艦店。4桁台番あり。ゴゴ3が30台規模など主力ジャグラーの多台数並びが狙い目。' },
+  { id: 'dstation_maebashi_otone', area: '前橋', name: "Super D'station前橋大利根店", rate: 5.56, eventDays: '3・9のつく日', note: 'P-WORLDスマフロ対応。前橋インター対抗の有力店。' },
+  { id: 'dstation_takasaki', area: '高崎', name: "Super D'station高崎本店", rate: 5.56, eventDays: '3・9のつく日・22日', note: 'P-WORLDスマフロ対応。高崎エリアのDステ旗艦店。' },
+  { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.56, eventDays: '3・9のつく日', note: '5.56枚交換。Dステ高崎本店との3・9のつく日競合が熱い。' },
+  { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 5.56, eventDays: '7のつく日', note: '高崎南部のマルハン拠点。7のつく日のジャグラーベース重視。' },
+  { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎三室町エリア。八斗島店との2店舗体制で3・9のつく日が軸。' },
+  { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎南部の3・9主力店。' },
+  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 5.56, eventDays: '7のつく日', note: '伊勢崎エリアの大型マルハン。7のつく日のメイン機種配分に注目。' },
+  { id: 'dstation_ota', area: '太田', name: "Super D'station太田店", rate: 5.56, eventDays: '3・9のつく日', note: '46枚スロ473台。左下入口付近にジャグラー6列島（マイV/VI・ネオアイム・ゴゴ3等）。' },
+  { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 5.56, eventDays: '7のつく日・5のつく日', note: 'トイレ側860〜871番台にマイジャグVI/V、通路側820〜827にマイVI配置。' }
+];
+
+// ==========================================
+// 2. ジャグラー（＋BT機）機種スペック解析マスタ
+// ==========================================
+const MACHINES = {
+  my5: {
+    name: 'マイジャグラーV',
+    big:   [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg:   [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    grape: [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
+    cherry:[38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
+  },
+  my6: {
+    name: 'マイジャグラーVI',
+    big:   [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg:   [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    grape: [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
+    cherry:[38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
+  },
+  gogo3: {
+    name: 'Sゴーゴージャグラー3KA',
+    big:   [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
+    reg:   [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
+    grape: [6.25,  6.20,  6.15,  6.07,  6.00,  5.92],
+    cherry:[36.4,  36.2,  35.8,  35.4,  34.9,  34.5]
+  },
+  neo_im: {
+    name: 'ネオアイムジャグラーEX',
+    big:   [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
+    reg:   [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
+    grape: [6.02,  6.02,  6.02,  6.02,  6.02,  5.78],
+    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+  },
+  funky2: {
+    name: 'ファンキージャグラー2',
+    big:   [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
+    reg:   [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
+    grape: [5.94,  5.92,  5.88,  5.83,  5.76,  5.67],
+    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+  },
+  happy3: {
+    name: 'ハッピージャグラーV Ⅲ',
+    big:   [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
+    reg:   [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
+    grape: [6.04,  6.01,  5.98,  5.84,  5.81,  5.79],
+    cherry:[57.5,  57.5,  57.5,  57.5,  57.5,  57.5]
+  },
+  girls_ss: {
+    name: 'ジャグラーガールズSS',
+    big:   [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
+    reg:   [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
+    grape: [5.98,  5.95,  5.92,  5.88,  5.83,  5.75],
+    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+  },
+  mr_jug: {
+    name: 'ミスタージャグラー',
+    big:   [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
+    reg:   [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
+    grape: [6.29,  6.22,  6.15,  6.09,  6.02,  5.96],
+    cherry:[37.2,  37.2,  37.2,  37.2,  37.2,  37.2]
+  },
+  ultra_miracle: {
+    name: 'ウルトラミラクルジャグラー',
+    big:   [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
+    reg:   [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
+    grape: [5.93,  5.91,  5.88,  5.83,  5.77,  5.68],
+    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+  },
+  hanabi_bt: {
+    name: '新ハナビ / BT技術介入機',
+    big:   [277.7, 275.4, 273.1, 268.6, 264.3, 259.0],
+    reg:   [385.5, 368.2, 344.9, 327.7, 309.1, 287.4],
+    grape: [7.60,  7.50,  7.40,  7.30,  7.20,  7.10],
+    cherry:[16.5,  16.3,  16.0,  15.8,  15.5,  15.2]
+  }
+};
+
+// ==========================================
+// 3. アプリ状態・権限管理
+// ==========================================
+let sbClient = null;
+let playMode = 'zero';
+let isAdmin = false;
+let counts = { big: 0, reg: 0, grape: 0, cherry: 0 };
+let cachedUnitMap = {};
+let deviceUserId = localStorage.getItem('jug_user_id');
+if (!deviceUserId) {
+  deviceUserId = 'usr_' + Math.random().toString(36).slice(2, 10);
+  localStorage.setItem('jug_user_id', deviceUserId);
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+}
+
+function getGroupCode() {
+  return (localStorage.getItem('jug_group_code') || 'GUNMA-DEMO').trim();
+}
+
+function getAdminSecret() {
+  return (sessionStorage.getItem('jug_admin_secret') || '').trim();
+}
+
+function applyAdminUIState() {
+  const secret = getAdminSecret();
+  isAdmin = secret.length > 0;
+  document.getElementById('bottomNav').classList.toggle('admin-mode', isAdmin);
+  document.getElementById('adminModeBadge').style.display = isAdmin ? 'inline-block' : 'none';
+  const btn = document.getElementById('btnAdminLogin');
+  if (isAdmin) {
+    btn.textContent = '管理者モードを解除';
+    btn.className = 'btn btn-sub';
+  } else {
+    btn.textContent = '管理者モードを有効化';
+    btn.className = 'btn btn-danger';
+  }
+}
+
+function toggleAdminMode() {
+  if (isAdmin) {
+    sessionStorage.removeItem('jug_admin_secret');
+    document.getElementById('adminSecretInput').value = '';
+    applyAdminUIState();
+    switchTab('play', document.querySelector('.nav-item'));
+    showToast('一般利用者モードに戻りました');
+    return;
+  }
+  const val = document.getElementById('adminSecretInput').value.trim();
+  if (!val) return alert('管理者キーを入力してください。');
+  sessionStorage.setItem('jug_admin_secret', val);
+  applyAdminUIState();
+  showToast('🛡️ 管理者モードが有効になりました（「管理」タブ解放）');
+}
+
+function setPlayMode(mode) {
+  playMode = mode;
+  document.getElementById('btnModeZero').classList.toggle('active', mode === 'zero');
+  document.getElementById('btnModeMid').classList.toggle('active', mode === 'mid');
+  const panel = document.getElementById('midStartPanel');
+  if (mode === 'mid') {
+    panel.classList.add('show');
+  } else {
+    panel.classList.remove('show');
+    document.getElementById('startG').value = 0;
+    document.getElementById('startBig').value = 0;
+    document.getElementById('startReg').value = 0;
+  }
+  recalcAll();
+}
+
+function initSelectors() {
+  const hallSelectIds = ['playHall', 'pubHall', 'guideHallSelect', 'adminHallSelect'];
+  hallSelectIds.forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = GUNMA_HALLS.map(h => `<option value="${h.id}">[${h.area}] ${h.name}</option>`).join('');
+  });
+
+  const machineSelectIds = ['playMachine', 'pubMachine', 'adminMachineSelect'];
+  machineSelectIds.forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = Object.entries(MACHINES).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
+  });
+
+  document.getElementById('pubDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('cfgUrl').value = localStorage.getItem('jug_sb_url') || 'https://ztwxerdoeazhcewgzwgp.supabase.co';
+  document.getElementById('cfgKey').value = localStorage.getItem('jug_sb_key') || '';
+  document.getElementById('cfgGroup').value = getGroupCode();
+  document.getElementById('groupBadge').textContent = '部屋: ' + getGroupCode();
+}
+
+async function initSupabase() {
+  const url = (localStorage.getItem('jug_sb_url') || '').trim();
+  const key = (localStorage.getItem('jug_sb_key') || '').trim();
+  const badge = document.getElementById('dbStatusBadge');
+
+  if (!url || !key) {
+    badge.textContent = 'APIキー未設定';
+    badge.className = 'badge-db err';
+    return;
+  }
+  try {
+    sbClient = window.supabase.createClient(url, key);
+    const { data, error } = await sbClient.from('hall_unit_map').select('*');
+    if (error) throw error;
+    cachedUnitMap = {};
+    (data || []).forEach(row => {
+      cachedUnitMap[`${row.hall_id}:${row.unit_no}`] = row;
+    });
+    badge.textContent = `DB接続中 (${Object.keys(cachedUnitMap).length}台読込)`;
+    badge.className = 'badge-db ok';
+    onHallOrUnitChange();
+    renderHallGuide();
+    loadPlayLogsList();
+  } catch (e) {
+    console.error(e);
+    badge.textContent = 'DB接続エラー';
+    badge.className = 'badge-db err';
+  }
+}
+
+function saveDbConfig() {
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  const grp = document.getElementById('cfgGroup').value.trim() || 'GUNMA-DEMO';
+  localStorage.setItem('jug_sb_url', url);
+  localStorage.setItem('jug_sb_key', key);
+  localStorage.setItem('jug_group_code', grp);
+  document.getElementById('groupBadge').textContent = '部屋: ' + grp;
+  showToast('接続設定を保存しました');
+  initSupabase();
+}
+
+// ==========================================
+// 4. 台番照合＆台番カルテ（過去実績・設定予想）表示
+// ==========================================
+async function onHallOrUnitChange() {
+  const hallId = document.getElementById('playHall').value;
+  const hall = GUNMA_HALLS.find(h => h.id === hallId);
+  if (hall) {
+    document.getElementById('exchangeRateLabel').textContent = `${hall.rate}枚交換`;
+  }
+  const unitNo = parseInt(document.getElementById('playUnitNo').value, 10);
+  const preview = document.getElementById('unitKartePreview');
+
+  if (!unitNo) {
+    preview.className = 'karte-box empty';
+    preview.textContent = '台番号を入力すると、公式マスタ機種と過去の台番カルテが表示されます。';
+    recalcAll();
+    return;
+  }
+
+  const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
+  let mapNoteHtml = '';
+  if (mapped && MACHINES[mapped.machine_code]) {
+    document.getElementById('playMachine').value = mapped.machine_code;
+    mapNoteHtml = `<div style="color:#93c5fd;font-weight:700;margin-bottom:4px;">✅ 公式マスタ一致: ${MACHINES[mapped.machine_code].name} ${mapped.area_note ? '(' + mapped.area_note + ')' : ''}</div>`;
+  } else {
+    mapNoteHtml = `<div style="color:var(--muted);margin-bottom:4px;">ℹ️ ${unitNo}番台は公式マスタ未登録（プルダウンで機種選択可）</div>`;
+  }
+
+  recalcAll();
+
+  if (!sbClient) {
+    preview.className = 'karte-box';
+    preview.innerHTML = mapNoteHtml + '<div>DB未接続のため過去カルテは非表示です。</div>';
+    return;
+  }
+
+  const { data: pubHist } = await sbClient
+    .from('public_unit_logs')
+    .select('*')
+    .eq('hall_id', hallId)
+    .eq('unit_no', unitNo)
+    .order('play_date', { ascending: false })
+    .limit(5);
+
+  if (!pubHist || pubHist.length === 0) {
+    preview.className = 'karte-box';
+    preview.innerHTML = mapNoteHtml + '<div style="color:var(--muted);">この台番の過去データ履歴はまだ登録されていません。</div>';
+    return;
+  }
+
+  const rowsHtml = pubHist.map(r => {
+    const comb = (r.big_count + r.reg_count) > 0 ? Math.round(r.total_games / (r.big_count + r.reg_count)) : '---';
+    const mName = MACHINES[r.machine_code] ? MACHINES[r.machine_code].name : r.machine_code;
+    const isHigh = (r.est_setting >= 5);
+    return `
+      <div class="karte-row">
+        <span><b>${r.play_date}</b> [${mName}]</span>
+        <span>${r.total_games}G B${r.big_count} R${r.reg_count} (1/${comb}) <span class="pill ${isHigh ? 'high' : ''}">予:設定${r.est_setting} (${r.high_prob}%)</span></span>
+      </div>`;
+  }).join('');
+
+  preview.className = 'karte-box';
+  preview.innerHTML = mapNoteHtml + rowsHtml;
+}
+
+// ==========================================
+// 5. ベイズ設定推測エンジン＆収支計算
+// ==========================================
+function calcBayesianSetting(machineCode, totalTableG, totalTableBig, totalTableReg, myG, myGrape, myCherry) {
+  const m = MACHINES[machineCode] || MACHINES.my5;
+  if (totalTableG <= 0 && myG <= 0) {
+    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2 };
+  }
+  const bonusG = Math.max(totalTableG, myG);
+  let logLikelihoods = [];
+  for (let s = 0; s < 6; s++) {
+    const pB = 1 / m.big[s];
+    const pR = 1 / m.reg[s];
+    const pG = 1 / m.grape[s];
+    const pC = 1 / m.cherry[s];
+
+    let ll = 0;
+    if (bonusG > 0) {
+      ll += totalTableBig * Math.log(pB) + Math.max(0, bonusG - totalTableBig) * Math.log(1 - pB);
+      ll += totalTableReg * Math.log(pR) + Math.max(0, bonusG - totalTableReg) * Math.log(1 - pR);
+    }
+    if (myG > 0 && myGrape > 0) {
+      ll += myGrape * Math.log(pG) + Math.max(0, myG - myGrape) * Math.log(1 - pG);
+    }
+    if (myG > 0 && myCherry > 0) {
+      ll += myCherry * Math.log(pC) + Math.max(0, myG - myCherry) * Math.log(1 - pC);
+    }
+    logLikelihoods.push(ll);
+  }
+  const maxLL = Math.max(...logLikelihoods);
+  const weights = logLikelihoods.map(ll => Math.exp(ll - maxLL));
+  const sumW = weights.reduce((a, b) => a + b, 0);
+  const probs = weights.map(w => (w / sumW) * 100);
+
+  let bestIdx = 0;
+  probs.forEach((p, idx) => { if (p > probs[bestIdx]) bestIdx = idx; });
+  const highProb = Number((probs[4] + probs[5]).toFixed(1));
+  return { probs, best: bestIdx + 1, highProb };
+}
+
+function addCount(key, delta) {
+  counts[key] = Math.max(0, (counts[key] || 0) + delta);
+  recalcAll();
+}
+
+function resetCounter() {
+  if (!confirm('現在のカウントと回転数をリセットしますか？')) return;
+  counts = { big: 0, reg: 0, grape: 0, cherry: 0 };
+  document.getElementById('startG').value = 0;
+  document.getElementById('startBig').value = 0;
+  document.getElementById('startReg').value = 0;
+  document.getElementById('currentG').value = 0;
+  document.getElementById('investYen').value = 0;
+  document.getElementById('recoverCoins').value = 0;
+  recalcAll();
+}
+
+function recalcAll() {
+  const startG = playMode === 'mid' ? (parseInt(document.getElementById('startG').value, 10) || 0) : 0;
+  const startBig = playMode === 'mid' ? (parseInt(document.getElementById('startBig').value, 10) || 0) : 0;
+  const startReg = playMode === 'mid' ? (parseInt(document.getElementById('startReg').value, 10) || 0) : 0;
+  const currentG = parseInt(document.getElementById('currentG').value, 10) || 0;
+
+  const myG = Math.max(0, currentG - startG);
+  const tableTotalG = Math.max(currentG, startG + myG);
+  const tableTotalBig = startBig + counts.big;
+  const tableTotalReg = startReg + counts.reg;
+
+  document.getElementById('myGamesDisp').value = `${myG} G`;
+
+  const hallId = document.getElementById('playHall').value;
+  const hall = GUNMA_HALLS.find(h => h.id === hallId) || { rate: 5.56 };
+  const invest = parseInt(document.getElementById('investYen').value, 10) || 0;
+  const recover = parseInt(document.getElementById('recoverCoins').value, 10) || 0;
+  const recoverYen = Math.floor((recover / hall.rate) * 100);
+  const profit = recoverYen - invest;
+  const pDisp = document.getElementById('profitDisp');
+  pDisp.value = `${profit >= 0 ? '+' : ''}${profit.toLocaleString()}円`;
+  pDisp.style.color = profit >= 0 ? 'var(--green)' : 'var(--accent)';
+
+  document.getElementById('valBig').textContent = counts.big;
+  document.getElementById('valReg').textContent = counts.reg;
+  document.getElementById('valGrape').textContent = counts.grape;
+  document.getElementById('valCherry').textContent = counts.cherry;
+
+  document.getElementById('totalBigSub').textContent = `台累計: ${tableTotalBig}回`;
+  document.getElementById('totalRegSub').textContent = `台累計: ${tableTotalReg}回`;
+
+  document.getElementById('probBig').textContent = counts.big > 0 && myG > 0 ? `個人 1/${(myG / counts.big).toFixed(1)}` : '個人 1/---';
+  document.getElementById('probReg').textContent = counts.reg > 0 && myG > 0 ? `個人 1/${(myG / counts.reg).toFixed(1)}` : '個人 1/---';
+  document.getElementById('probGrape').textContent = counts.grape > 0 && myG > 0 ? `1/${(myG / counts.grape).toFixed(2)}` : '1/---';
+  document.getElementById('probCherry').textContent = counts.cherry > 0 && myG > 0 ? `1/${(myG / counts.cherry).toFixed(1)}` : '1/---';
+
+  const totalTableBonus = tableTotalBig + tableTotalReg;
+  document.getElementById('combProbBadge').textContent = totalTableBonus > 0 && tableTotalG > 0
+    ? `台合算 1/${(tableTotalG / totalTableBonus).toFixed(1)}`
+    : '台合算 1/---';
+
+  const machineCode = document.getElementById('playMachine').value;
+  const est = calcBayesianSetting(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, counts.grape, counts.cherry);
+  window._lastEst = est;
+
+  const barsHtml = est.probs.map((p, idx) => `
+    <div class="est-row">
+      <div class="est-s">設定${idx + 1}</div>
+      <div class="est-bar-bg"><div class="est-bar-fill ${idx >= 4 ? 'high' : ''}" style="width:${p.toFixed(1)}%"></div></div>
+      <div class="est-pct">${p.toFixed(1)}%</div>
+    </div>
+  `).join('');
+  document.getElementById('settingBars').innerHTML = barsHtml;
+}
+
+// ==========================================
+// 6. 実戦保存 ＆ 店舗情報（利用者向け過去カルテ閲覧）
+// ==========================================
+async function savePlayLog() {
+  if (!sbClient) return alert('先に「収支/設定」タブからSupabase接続設定を保存してください。');
+  const hallId = document.getElementById('playHall').value;
+  const hall = GUNMA_HALLS.find(h => h.id === hallId) || { rate: 5.56 };
+  const unitNo = parseInt(document.getElementById('playUnitNo').value, 10) || 0;
+  const machineCode = document.getElementById('playMachine').value;
+  const startG = playMode === 'mid' ? (parseInt(document.getElementById('startG').value, 10) || 0) : 0;
+  const currentG = parseInt(document.getElementById('currentG').value, 10) || 0;
+  const myG = Math.max(0, currentG - startG);
+  const invest = parseInt(document.getElementById('investYen').value, 10) || 0;
+  const recover = parseInt(document.getElementById('recoverCoins').value, 10) || 0;
+  const profit = Math.floor((recover / hall.rate) * 100) - invest;
+  const est = window._lastEst || { best: 1, highProb: 0 };
+
+  const payload = {
+    group_code: getGroupCode(),
+    user_id: deviceUserId,
+    play_date: new Date().toISOString().slice(0, 10),
+    hall_id: hallId,
+    unit_no: unitNo,
+    machine_code: machineCode,
+    my_games: myG,
+    big_count: counts.big,
+    reg_count: counts.reg,
+    grape_count: counts.grape,
+    cherry_count: counts.cherry,
+    invest_yen: invest,
+    recover_coins: recover,
+    profit_yen: profit,
+    est_setting: est.best,
+    high_prob: est.highProb,
+    memo: playMode === 'mid' ? `途中打ち(${startG}G〜)` : '朝イチ0G〜'
+  };
+
+  const { error } = await sbClient.from('play_logs').insert(payload);
+  if (error) return alert('保存エラー: ' + error.message);
+  showToast('☁️ 実戦データと収支を保存しました！');
+  loadPlayLogsList();
+}
+
+async function renderHallGuide() {
+  const hallId = document.getElementById('guideHallSelect').value;
+  const hall = GUNMA_HALLS.find(h => h.id === hallId);
+  if (!hall) return;
+
+  const units = Object.values(cachedUnitMap)
+    .filter(u => u.hall_id === hallId)
+    .sort((a, b) => a.unit_no - b.unit_no);
+
+  let mapSummary = '<span style="color:var(--muted);">公式台番マスタ未登録</span>';
+  if (units.length > 0) {
+    const grouped = {};
+    units.forEach(u => {
+      const mName = MACHINES[u.machine_code] ? MACHINES[u.machine_code].name : u.machine_code;
+      if (!grouped[mName]) grouped[mName] = [];
+      grouped[mName].push(u.unit_no);
+    });
+    mapSummary = Object.entries(grouped).map(([mName, list]) =>
+      `<div>・<b>${mName}</b>: ${list.length}台 (${list[0]}〜${list[list.length - 1]}番台)</div>`
+    ).join('');
+  }
+
+  document.getElementById('hallGuideDetail').innerHTML = `
+    <div style="background:var(--card-sub);padding:10px;border-radius:8px;font-size:12px;">
+      <div style="margin-bottom:4px;"><span class="pill">${hall.area}エリア</span> <span class="pill">${hall.rate}枚交換</span> <span class="pill high">特定日: ${hall.eventDays}</span></div>
+      <div style="margin:6px 0;">${hall.note}</div>
+      <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:6px;">
+        <div style="font-weight:700;color:#93c5fd;margin-bottom:3px;">📋 登録済み公式台番マスタ (${units.length}台)</div>
+        ${mapSummary}
+      </div>
+    </div>
+  `;
+
+  loadHallPublicHistory();
+
+  if (sbClient) {
+    const { data } = await sbClient
+      .from('hall_memos')
+      .select('memo_text')
+      .eq('group_code', getGroupCode())
+      .eq('hall_id', hallId)
+      .maybeSingle();
+    document.getElementById('hallGroupMemo').value = data ? data.memo_text : '';
+  }
+}
+
+async function loadHallPublicHistory() {
+  if (!sbClient) return;
+  const hallId = document.getElementById('guideHallSelect').value;
+  const unitFilter = parseInt(document.getElementById('filterUnitInput').value, 10);
+  const highOnly = document.getElementById('filterHighOnly').value === 'high';
+  const el = document.getElementById('hallPublicHistoryList');
+
+  let query = sbClient
+    .from('public_unit_logs')
+    .select('*')
+    .eq('hall_id', hallId)
+    .order('play_date', { ascending: false })
+    .order('unit_no', { ascending: true })
+    .limit(50);
+
+  if (!isNaN(unitFilter)) query = query.eq('unit_no', unitFilter);
+  if (highOnly) query = query.gte('est_setting', 5);
+
+  const { data, error } = await query;
+  if (error || !data || data.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);padding:6px 0;">該当する過去データ履歴はまだありません。</div>';
+    return;
+  }
+
+  el.innerHTML = data.map(r => {
+    const m = MACHINES[r.machine_code];
+    const comb = (r.big_count + r.reg_count) > 0 ? Math.round(r.total_games / (r.big_count + r.reg_count)) : '---';
+    return `
+      <div class="karte-row" style="align-items:center;">
+        <div>
+          <div><b>${r.play_date}</b> ｜ <b>${r.unit_no}番台</b> <span style="color:var(--muted);">(${m ? m.name : r.machine_code})</span></div>
+          <div style="color:var(--muted);">${r.total_games}G / BB ${r.big_count} / RB ${r.reg_count} / 合算 1/${comb}</div>
+        </div>
+        <span class="pill ${r.est_setting >= 5 ? 'high' : ''}">予:設定${r.est_setting} (${r.high_prob}%)</span>
+      </div>`;
+  }).join('');
+}
+
+async function saveHallMemo() {
+  if (!sbClient) return alert('DB未接続です。');
+  const hallId = document.getElementById('guideHallSelect').value;
+  const memoText = document.getElementById('hallGroupMemo').value;
+  const { error } = await sbClient.from('hall_memos').upsert({
+    group_code: getGroupCode(),
+    hall_id: hallId,
+    memo_text: memoText,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'group_code,hall_id' });
+  if (error) return alert('メモ保存エラー: ' + error.message);
+  showToast('🔒 グループ攻略メモを保存しました');
+}
+
+async function loadPlayLogsList() {
+  if (!sbClient) return;
+  const grp = getGroupCode();
+  const { data, error } = await sbClient
+    .from('play_logs')
+    .select('*')
+    .eq('group_code', grp)
+    .order('created_at', { ascending: false })
+    .limit(40);
+
+  const sumEl = document.getElementById('summaryStats');
+  const listEl = document.getElementById('playLogsList');
+  if (error || !data || data.length === 0) {
+    sumEl.innerHTML = '';
+    listEl.innerHTML = '<div style="color:var(--muted);">このグループの実戦記録はまだありません。</div>';
+    return;
+  }
+
+  let totalProfit = 0;
+  let wins = 0;
+  data.forEach(d => {
+    totalProfit += (d.profit_yen || 0);
+    if ((d.profit_yen || 0) > 0) wins++;
+  });
+  const winRate = ((wins / data.length) * 100).toFixed(0);
+
+  sumEl.innerHTML = `
+    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
+      <div style="font-size:11px;color:var(--muted);">実戦数</div>
+      <div style="font-weight:800;font-size:15px;">${data.length}戦</div>
+    </div>
+    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
+      <div style="font-size:11px;color:var(--muted);">勝率</div>
+      <div style="font-weight:800;font-size:15px;">${winRate}%</div>
+    </div>
+    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
+      <div style="font-size:11px;color:var(--muted);">トータル収支</div>
+      <div style="font-weight:800;font-size:15px;color:${totalProfit >= 0 ? 'var(--green)' : 'var(--accent)'};">${totalProfit >= 0 ? '+' : ''}${totalProfit.toLocaleString()}円</div>
+    </div>
+  `;
+
+  listEl.innerHTML = data.map(d => {
+    const h = GUNMA_HALLS.find(x => x.id === d.hall_id);
+    const m = MACHINES[d.machine_code];
+    const gProb = d.grape_count > 0 ? `1/${(d.my_games / d.grape_count).toFixed(2)}` : '-';
+    return `
+      <div class="karte-row" style="align-items:center;">
+        <div>
+          <div><b>${d.play_date}</b> ${h ? h.name : d.hall_id} <b>${d.unit_no}番</b> <span style="font-size:10px;color:var(--muted);">(${d.memo || ''})</span></div>
+          <div style="color:var(--muted);">${m ? m.name : d.machine_code} | 個人${d.my_games}G B${d.big_count} R${d.reg_count} ぶどう${gProb}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="pill ${d.profit_yen >= 0 ? 'plus' : 'minus'}">${d.profit_yen >= 0 ? '+' : ''}${(d.profit_yen || 0).toLocaleString()}円</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">予:設定${d.est_setting}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ==========================================
+// 7. 管理者専用：台カルテ登録＆公式マスタ更新（RPC検証付き）
+// ==========================================
+function autoFillPublicMachine() {
+  const hallId = document.getElementById('pubHall').value;
+  const unitNo = parseInt(document.getElementById('pubUnitNo').value, 10);
+  const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
+  if (mapped && MACHINES[mapped.machine_code]) {
+    document.getElementById('pubMachine').value = mapped.machine_code;
+  }
+}
+
+async function saveSinglePublicLog() {
+  if (!sbClient) return alert('DB未接続です。');
+  const secret = getAdminSecret();
+  if (!secret) return alert('管理者認証が必要です。');
+
+  const hallId = document.getElementById('pubHall').value;
+  const playDate = document.getElementById('pubDate').value;
+  const unitNo = parseInt(document.getElementById('pubUnitNo').value, 10);
+  const machineCode = document.getElementById('pubMachine').value;
+  const totalG = parseInt(document.getElementById('pubTotalG').value, 10) || 0;
+  const big = parseInt(document.getElementById('pubBig').value, 10) || 0;
+  const reg = parseInt(document.getElementById('pubReg').value, 10) || 0;
+
+  if (!unitNo || !playDate) return alert('台番号と日付を入力してください。');
+  const est = calcBayesianSetting(machineCode, totalG, big, reg, 0, 0, 0);
+
+  const row = [{
+    group_code: 'OFFICIAL',
+    play_date: playDate,
+    hall_id: hallId,
+    unit_no: unitNo,
+    machine_code: machineCode,
+    total_games: totalG,
+    big_count: big,
+    reg_count: reg,
+    est_setting: est.best,
+    high_prob: est.highProb
+  }];
+
+  const { error } = await sbClient.rpc('admin_upsert_public_logs', {
+    p_admin_secret: secret,
+    p_rows: row
+  });
+  if (error) return alert('⛔ 登録エラー: ' + error.message);
+  showToast(`✅ ${unitNo}番台の公式カルテを登録しました`);
+}
+
+async function saveBulkPublicLogs() {
+  if (!sbClient) return alert('DB未接続です。');
+  const secret = getAdminSecret();
+  if (!secret) return alert('管理者認証が必要です。');
+
+  const hallId = document.getElementById('pubHall').value;
+  const playDate = document.getElementById('pubDate').value;
+  const defaultMachine = document.getElementById('pubMachine').value;
+  const lines = document.getElementById('bulkCsvInput').value.trim().split('\n');
+
+  const rows = [];
+  for (const line of lines) {
+    const parts = line.split(/[,\t\s]+/).map(s => s.trim()).filter(Boolean);
+    if (parts.length < 4) continue;
+    const unitNo = parseInt(parts[0], 10);
+    const totalG = parseInt(parts[1], 10);
+    const big = parseInt(parts[2], 10);
+    const reg = parseInt(parts[3], 10);
+    if (isNaN(unitNo) || isNaN(totalG)) continue;
+
+    const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
+    const mCode = (mapped && MACHINES[mapped.machine_code]) ? mapped.machine_code : defaultMachine;
+    const est = calcBayesianSetting(mCode, totalG, big, reg, 0, 0, 0);
+
+    rows.push({
+      group_code: 'OFFICIAL',
+      play_date: playDate,
+      hall_id: hallId,
+      unit_no: unitNo,
+      machine_code: mCode,
+      total_games: totalG,
+      big_count: big,
+      reg_count: reg,
+      est_setting: est.best,
+      high_prob: est.highProb
+    });
+  }
+
+  if (rows.length === 0) return alert('有効な行がありません。「台番,総G,BB,RB」の形式で入力してください。');
+  const { error } = await sbClient.rpc('admin_upsert_public_logs', {
+    p_admin_secret: secret,
+    p_rows: rows
+  });
+  if (error) return alert('⛔ 一括登録エラー: ' + error.message);
+  document.getElementById('bulkCsvInput').value = '';
+  showToast(`⚡ ${rows.length}台分の公式カルテを一括登録しました！`);
+}
+
+async function adminUpdateUnitMap() {
+  if (!sbClient) return alert('DB未接続です。');
+  const secret = getAdminSecret();
+  if (!secret) return alert('管理者認証が必要です。');
+
+  const hallId = document.getElementById('adminHallSelect').value;
+  const machineCode = document.getElementById('adminMachineSelect').value;
+  const startUnit = parseInt(document.getElementById('adminStartUnit').value, 10);
+  const endUnit = parseInt(document.getElementById('adminEndUnit').value, 10);
+  const areaNote = document.getElementById('adminAreaNote').value.trim();
+
+  if (isNaN(startUnit) || isNaN(endUnit) || startUnit > endUnit) {
+    return alert('開始台番と終了台番を正しく入力してください。');
+  }
+
+  const { data, error } = await sbClient.rpc('admin_upsert_unit_map', {
+    p_admin_secret: secret,
+    p_hall_id: hallId,
+    p_start_unit: startUnit,
+    p_end_unit: endUnit,
+    p_machine_code: machineCode,
+    p_area_note: areaNote
+  });
+
+  if (error) return alert('⛔ 更新拒否: ' + error.message);
+  showToast(`🛡️ 公式マスタを ${data.updated_units}台 更新しました！`);
+  initSupabase();
+}
+
+function switchTab(tabName, btn) {
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + tabName).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (tabName === 'halls') renderHallGuide();
+  if (tabName === 'settings') loadPlayLogsList();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initSelectors();
+  applyAdminUIState();
+  recalcAll();
+  initSupabase();
+});
+</script>
+</body>
+</html>
