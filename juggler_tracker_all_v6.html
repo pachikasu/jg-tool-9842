@@ -497,6 +497,12 @@
 
 <script>
 // ==========================================
+// 0. デフォルトSupabase接続設定（友人共有用・自動接続）
+// ==========================================
+const DEFAULT_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
+const DEFAULT_SB_KEY = 'sb_publishable_E7N132QqNbieACMASVT65g_Y4SEntcv';
+
+// ==========================================
 // 1. 群馬厳選10店舗マスタ
 // ==========================================
 const GUNMA_HALLS = [
@@ -678,8 +684,16 @@ function initSelectors() {
     sel.innerHTML = Object.entries(MACHINES).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
   });
 
+  // 未設定端末ではデフォルトのURL・Publishable keyを自動セット
+  if (!localStorage.getItem('jug_sb_url') && DEFAULT_SB_URL) {
+    localStorage.setItem('jug_sb_url', DEFAULT_SB_URL);
+  }
+  if (!localStorage.getItem('jug_sb_key') && DEFAULT_SB_KEY && !DEFAULT_SB_KEY.includes('ここにあなたの')) {
+    localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY);
+  }
+
   document.getElementById('pubDate').value = new Date().toISOString().slice(0, 10);
-  document.getElementById('cfgUrl').value = localStorage.getItem('jug_sb_url') || 'https://ztwxerdoeazhcewgzwgp.supabase.co';
+  document.getElementById('cfgUrl').value = localStorage.getItem('jug_sb_url') || DEFAULT_SB_URL;
   document.getElementById('cfgKey').value = localStorage.getItem('jug_sb_key') || '';
   document.getElementById('cfgGroup').value = getGroupCode();
   document.getElementById('groupBadge').textContent = '部屋: ' + getGroupCode();
