@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GUNMA JUGGLER DB v8.4 | 群馬10店舗・設定推測＆台番カルテ</title>
+<title>GUNMA JUGGLER DB v8.5 | 群馬10店舗・設定推測＆台番カルテ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -144,9 +144,12 @@
     background: var(--card-sub); border: 1px solid var(--border);
     border-radius: 10px; padding: 10px; margin-bottom: 9px;
   }
+  .factor-card.core { border-left: 3px solid var(--amber); }
+  .factor-card.sub-factor { border-left: 3px solid var(--blue); }
+  .factor-card.ref-factor { border-left: 3px solid var(--muted); opacity: 0.88; }
   .factor-head {
     display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 4px;
+    margin-bottom: 4px; gap: 6px;
   }
   .factor-name { font-weight: 700; font-size: 13px; }
   .factor-prob-row {
@@ -154,7 +157,7 @@
     font-size: 12px; margin-bottom: 6px;
   }
   .prox-bar-wrap {
-    position: relative; height: 12px; background: #12151e;
+    position: relative; height: 11px; background: #12151e;
     border-radius: 999px; overflow: hidden; border: 1px solid var(--border);
   }
   .prox-bar-fill {
@@ -165,11 +168,18 @@
     display: flex; justify-content: space-between;
     font-size: 10px; color: var(--muted); margin-top: 3px;
   }
+  .weight-tag {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+    margin-right: 4px;
+  }
+  .weight-tag.w-core { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  .weight-tag.w-sub { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+  .weight-tag.w-ref { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
   .impact-badge {
     font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
-    background: rgba(59, 130, 246, 0.16); color: #93c5fd;
+    background: rgba(59, 130, 246, 0.16); color: #93c5fd; white-space: nowrap;
   }
-  .impact-badge.strong { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  .impact-badge.strong { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
   .spec-table {
     width: 100%; border-collapse: collapse; font-size: 11px; text-align: center;
   }
@@ -228,7 +238,7 @@
 <body>
 
 <header>
-  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.4</span></div>
+  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.5</span></div>
   <div class="header-badges">
     <span id="adminModeBadge" class="badge-admin">🛡️ 管理者</span>
     <span id="dbStatusBadge" class="badge-db">DB未接続</span>
@@ -372,7 +382,7 @@
     <!-- 設定推測結果サマリー -->
     <div class="card">
       <div class="card-title">
-        <span>📊 設定推測（台累計＋個人小役＋チェリー重複）</span>
+        <span>📊 設定推測（重み付けベイズ推定）</span>
         <span id="combProbBadge" class="pill">台合算 1/---</span>
       </div>
       <div id="settingBars"></div>
@@ -383,15 +393,15 @@
     </div>
   </section>
 
-  <!-- ==================== 2. 設定推測詳細タブ（新設：要素別設定6近似度＆影響度） ==================== -->
+  <!-- ==================== 2. 設定推測詳細タブ（重み付け・主軸要素優先分析） ==================== -->
   <section id="tab-detail" class="tab-page">
     <div class="card">
       <div class="card-title">
-        <span>🎯 要素別・設定6近似度 ＆ 推測影響度分析</span>
+        <span>🎯 設定差の重み付け分析 ＆ 要素別貢献度</span>
         <span id="detailMachineBadge" class="pill high">マイジャグラーV</span>
       </div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5;">
-        バーは<b>「設定1理論値（0%）〜 設定6理論値（100%）」</b>のどこに位置するかを示し、<b>影響度（%）</b>はその要素が今回の設定推測結果にどれだけ強く寄与しているかを表します。
+        設定差の大きい<b>「主軸（REG・重複REG・ぶどう）」</b>に高い重みを置き、設定差の小さい<b>「参考（チェリーBIG・通常チェリー）」</b>のヒキムラによるノイズを自動抑制して計算しています。
       </div>
       <div id="detailSummaryBox" style="background:var(--card-sub);padding:9px 10px;border-radius:8px;margin-bottom:10px;font-size:12px;"></div>
       <div id="factorBarsContainer"></div>
@@ -596,7 +606,7 @@ const GUNMA_HALLS = [
 ];
 
 // ==========================================
-// 2. ジャグラー（＋BT機）機種スペック解析マスタ（チェリー重複BB/RB確率搭載）
+// 2. ジャグラー（＋新ハナビ）機種スペック解析マスタ（確定・実戦集計準拠版）
 // ==========================================
 const MACHINES = {
   my5: {
@@ -604,7 +614,7 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
     reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
-    chBig:  [1456.4, 1456.4, 1424.7, 1365.3, 1260.3, 1170.3],
+    chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1260.3],
     chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
     grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
     cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
@@ -614,7 +624,7 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
     reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
-    chBig:  [1456.4, 1456.4, 1424.7, 1365.3, 1260.3, 1170.3],
+    chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1260.3],
     chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
     grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
     cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
@@ -624,7 +634,7 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
     reg:    [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
-    chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1213.6],
+    chBig:  [1456.4, 1456.4, 1424.7, 1394.4, 1337.5, 1260.3],
     chReg:  [1170.3, 1092.3, 993.0,  862.3,  780.2,  728.2],
     grape:  [6.25,  6.20,  6.15,  6.07,  6.00,  5.92],
     cherry: [36.4,  36.2,  35.8,  35.4,  34.9,  34.5]
@@ -644,8 +654,8 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
     reg:    [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
-    chBig:  [1365.3, 1310.7, 1285.0, 1236.5, 1170.3, 1057.0],
-    chReg:  [1424.7, 1310.7, 1170.3, 1024.0, 936.2,  819.2],
+    chBig:  [1365.3, 1337.5, 1310.7, 1285.0, 1236.5, 1170.3],
+    chReg:  [1456.4, 1365.3, 1213.6, 1092.3, 1024.0, 910.2],
     grape:  [5.94,  5.92,  5.88,  5.83,  5.76,  5.67],
     cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
@@ -654,8 +664,8 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
     reg:    [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
-    chBig:  [1310.7, 1285.0, 1236.5, 1170.3, 1092.3, 1024.0],
-    chReg:  [1170.3, 1057.0, 963.8,  862.3,  780.2,  728.2],
+    chBig:  [1456.4, 1424.7, 1365.3, 1310.7, 1236.5, 1170.3],
+    chReg:  [1365.3, 1236.5, 1110.8, 993.0,  885.6,  819.2],
     grape:  [6.04,  6.01,  5.98,  5.84,  5.81,  5.79],
     cherry: [57.5,  57.5,  57.5,  57.5,  57.5,  57.5]
   },
@@ -664,8 +674,8 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
     reg:    [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
-    chBig:  [1365.3, 1337.5, 1285.0, 1213.6, 1170.3, 1092.3],
-    chReg:  [1213.6, 1110.8, 993.0,  885.6,  840.2,  780.2],
+    chBig:  [1394.4, 1365.3, 1310.7, 1260.3, 1213.6, 1149.8],
+    chReg:  [1260.3, 1170.3, 1057.0, 936.2,  885.6,  819.2],
     grape:  [5.98,  5.95,  5.92,  5.88,  5.83,  5.75],
     cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
@@ -674,8 +684,8 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
     reg:    [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
-    chBig:  [1394.4, 1365.3, 1310.7, 1236.5, 1191.6, 1149.8],
-    chReg:  [1213.6, 1129.9, 1040.3, 910.2,  809.1,  744.7],
+    chBig:  [1394.4, 1365.3, 1310.7, 1260.3, 1213.6, 1170.3],
+    chReg:  [1236.5, 1170.3, 1092.3, 963.8,  840.2,  780.2],
     grape:  [6.29,  6.22,  6.15,  6.09,  6.02,  5.96],
     cherry: [37.2,  37.2,  37.2,  37.2,  37.2,  37.2]
   },
@@ -684,25 +694,37 @@ const MACHINES = {
     labels: { grape: 'ぶどう', cherry: 'チェリー' },
     big:    [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
     reg:    [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
-    chBig:  [1337.5, 1285.0, 1260.3, 1191.6, 1129.9, 1040.3],
-    chReg:  [1365.3, 1260.3, 1092.3, 993.0,  910.2,  840.2],
+    chBig:  [1365.3, 1310.7, 1285.0, 1213.6, 1149.8, 1057.0],
+    chReg:  [1394.4, 1310.7, 1149.8, 1057.0, 963.8,  885.6],
     grape:  [5.93,  5.91,  5.88,  5.83,  5.77,  5.68],
     cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
   hanabi_bt: {
-    name: '新ハナビ / BT技術介入機',
-    labels: { grape: '風鈴/ベル', cherry: '氷/チェリー' },
-    big:    [277.7, 275.4, 273.1, 268.6, 264.3, 259.0],
+    name: '新ハナビ（6号機）',
+    labels: { grape: '風鈴(A+B)', cherry: '氷(A+B)' },
+    big:    [277.7, 275.4, 273.1, 270.8, 264.3, 259.0],
     reg:    [385.5, 368.2, 344.9, 327.7, 309.1, 287.4],
-    chBig:  [1400.0, 1380.0, 1350.0, 1320.0, 1290.0, 1260.0],
-    chReg:  [1200.0, 1150.0, 1080.0, 1020.0, 960.0,  900.0],
-    grape:  [7.60,  7.50,  7.40,  7.30,  7.20,  7.10],
-    cherry: [16.5,  16.3,  16.0,  15.8,  15.5,  15.2]
+    chBig:  [1365.3, 1337.5, 1310.7, 1285.0, 1236.5, 1191.6],
+    chReg:  [1170.3, 1110.8, 1040.3, 993.0,  936.2,  862.3],
+    grape:  [7.67,  7.45,  7.45,  7.37,  7.37,  7.19],
+    cherry: [49.8,  50.4,  50.4,  48.2,  48.2,  47.3]
   }
 };
 
 // ==========================================
-// 3. アプリ状態・権限管理
+// 3. 要素別の設定判別重み付け定義（主軸 / 補助 / 参考）
+// ==========================================
+const FACTOR_WEIGHTS = {
+  reg:    { weight: 1.00, tier: 'core', tierLabel: '主軸', badgeClass: 'w-core' },
+  chReg:  { weight: 1.00, tier: 'core', tierLabel: '主軸', badgeClass: 'w-core' },
+  grape:  { weight: 1.00, tier: 'core', tierLabel: '主軸', badgeClass: 'w-core' },
+  big:    { weight: 0.65, tier: 'sub',  tierLabel: '補助', badgeClass: 'w-sub'  },
+  chBig:  { weight: 0.15, tier: 'ref',  tierLabel: '参考', badgeClass: 'w-ref'  },
+  cherry: { weight: 0.15, tier: 'ref',  tierLabel: '参考', badgeClass: 'w-ref'  }
+};
+
+// ==========================================
+// 4. アプリ状態・権限管理
 // ==========================================
 let sbClient = null;
 let playMode = 'zero';
@@ -848,7 +870,7 @@ function saveDbConfig() {
 }
 
 // ==========================================
-// 4. 台番照合＆台番カルテ（過去実績・設定予想）表示
+// 5. 台番照合＆台番カルテ表示
 // ==========================================
 async function onHallOrUnitChange() {
   const hallId = document.getElementById('playHall').value;
@@ -913,76 +935,110 @@ async function onHallOrUnitChange() {
 }
 
 // ==========================================
-// 5. ベイズ設定推測エンジン（チェリー重複BB/RB対応）＆要素別影響度分析
+// 6. 重み付けベイズ設定推測エンジン（二重カウント解消＆主軸優先）
 // ==========================================
+function calcFactorProbs(games, count, specArr, weight = 1.0) {
+  if (!games || games <= 0) {
+    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], highScore: 50, ll: [0,0,0,0,0,0] };
+  }
+  const ll = [];
+  for (let s = 0; s < 6; s++) {
+    const p = 1 / specArr[s];
+    const raw = count * Math.log(p) + Math.max(0, games - count) * Math.log(1 - p);
+    ll.push(raw * weight);
+  }
+  const maxLL = Math.max(...ll);
+  const w = ll.map(v => Math.exp(v - maxLL));
+  const sumW = w.reduce((a, b) => a + b, 0);
+  const probs = w.map(v => (v / sumW) * 100);
+
+  // 高設定(設定5・6)支持度を0〜100%で算出（中立時=33.3%を50点基準に正規化）
+  const rawHigh = probs[4] + probs[5];
+  let highScore = 50;
+  if (rawHigh >= 33.33) {
+    highScore = 50 + ((rawHigh - 33.33) / 66.67) * 50;
+  } else {
+    highScore = (rawHigh / 33.33) * 50;
+  }
+  return { probs, highScore: Math.max(0, Math.min(100, Math.round(highScore))), ll };
+}
+
 function calcBayesianSetting(machineCode, totalTableG, totalTableBig, totalTableReg, myG, myGrape, myCherry, myChBig = 0, myChReg = 0) {
   const m = MACHINES[machineCode] || MACHINES.my5;
   if (totalTableG <= 0 && myG <= 0) {
-    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2, factorImpacts: {} };
+    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2, factorStats: {} };
   }
+
   const bonusG = Math.max(totalTableG, myG);
-  let logLikelihoods = [0, 0, 0, 0, 0, 0];
-  const factorLL = {
-    big:    [0, 0, 0, 0, 0, 0],
-    reg:    [0, 0, 0, 0, 0, 0],
-    chBig:  [0, 0, 0, 0, 0, 0],
-    chReg:  [0, 0, 0, 0, 0, 0],
-    grape:  [0, 0, 0, 0, 0, 0],
-    cherry: [0, 0, 0, 0, 0, 0]
+
+  // 1. 台累計BIG・REG（主軸/補助）
+  const resBig = bonusG > 0
+    ? calcFactorProbs(bonusG, totalTableBig, m.big, FACTOR_WEIGHTS.big.weight)
+    : { ll: [0,0,0,0,0,0], highScore: 50 };
+
+  const resReg = bonusG > 0
+    ? calcFactorProbs(bonusG, totalTableReg, m.reg, FACTOR_WEIGHTS.reg.weight)
+    : { ll: [0,0,0,0,0,0], highScore: 50 };
+
+  // 2. 個人小役・チェリー重複（実測された要素のみ重み付きで加算）
+  const hasPersonalBonusInput = myG > 0 && (counts.big > 0 || counts.reg > 0 || myChBig > 0 || myChReg > 0);
+  const resChReg = hasPersonalBonusInput
+    ? calcFactorProbs(myG, myChReg, m.chReg, FACTOR_WEIGHTS.chReg.weight)
+    : { ll: [0,0,0,0,0,0], highScore: 50 };
+
+  const resChBig = hasPersonalBonusInput
+    ? calcFactorProbs(myG, myChBig, m.chBig, FACTOR_WEIGHTS.chBig.weight)
+    : { ll: [0,0,0,0,0,0], highScore: 50 };
+
+  const resGrape = (myG > 0 && myGrape > 0)
+    ? calcFactorProbs(myG, myGrape, m.grape, FACTOR_WEIGHTS.grape.weight)
+    : { ll: [0,0,0,0,0,0], highScore: 50 };
+
+  const resCherry = (myG > 0 && myCherry > 0)
+    ? calcFactorProbs(myG, myCherry, m.cherry, FACTOR_WEIGHTS.cherry.weight)
+    : { ll: [0,0,0,0,0,0], highScore: 50 };
+
+  const allRes = {
+    reg: resReg,
+    chReg: resChReg,
+    grape: resGrape,
+    big: resBig,
+    chBig: resChBig,
+    cherry: resCherry
   };
 
+  // 全要素の重み付き対数尤度を合算
+  const totalLL = [0, 0, 0, 0, 0, 0];
   for (let s = 0; s < 6; s++) {
-    const pB = 1 / m.big[s];
-    const pR = 1 / m.reg[s];
-    const pG = 1 / m.grape[s];
-    const pC = 1 / m.cherry[s];
-    const pCB = 1 / (m.chBig ? m.chBig[s] : 1350);
-    const pCR = 1 / (m.chReg ? m.chReg[s] : 1000);
-
-    if (bonusG > 0) {
-      factorLL.big[s] = totalTableBig * Math.log(pB) + Math.max(0, bonusG - totalTableBig) * Math.log(1 - pB);
-      factorLL.reg[s] = totalTableReg * Math.log(pR) + Math.max(0, bonusG - totalTableReg) * Math.log(1 - pR);
-    }
-    if (myG > 0 && myGrape > 0) {
-      factorLL.grape[s] = myGrape * Math.log(pG) + Math.max(0, myG - myGrape) * Math.log(1 - pG);
-    }
-    if (myG > 0 && myCherry > 0) {
-      factorLL.cherry[s] = myCherry * Math.log(pC) + Math.max(0, myG - myCherry) * Math.log(1 - pC);
-    }
-    if (myG > 0 && (myChBig > 0 || myChReg > 0 || counts.big > 0 || counts.reg > 0)) {
-      factorLL.chBig[s] = myChBig * Math.log(pCB) + Math.max(0, myG - myChBig) * Math.log(1 - pCB);
-      factorLL.chReg[s] = myChReg * Math.log(pCR) + Math.max(0, myG - myChReg) * Math.log(1 - pCR);
-    }
-
-    logLikelihoods[s] =
-      factorLL.big[s] + factorLL.reg[s] +
-      factorLL.chBig[s] + factorLL.chReg[s] +
-      factorLL.grape[s] + factorLL.cherry[s];
+    Object.values(allRes).forEach(r => { totalLL[s] += r.ll[s]; });
   }
 
-  const maxLL = Math.max(...logLikelihoods);
-  const weights = logLikelihoods.map(ll => Math.exp(ll - maxLL));
+  const maxLL = Math.max(...totalLL);
+  const weights = totalLL.map(ll => Math.exp(ll - maxLL));
   const sumW = weights.reduce((a, b) => a + b, 0);
   const probs = weights.map(w => (w / sumW) * 100);
 
-  // 各要素が設定1〜6の尤度差に与えた情報量（レンジ幅）から影響度%を算出
-  const spreads = {};
+  // 各要素の重み付き尤度レンジ幅（情報寄与量）から影響度%を算出
   let totalSpread = 0;
-  Object.keys(factorLL).forEach(k => {
-    const arr = factorLL[k];
-    const sp = Math.max(...arr) - Math.min(...arr);
+  const spreads = {};
+  Object.entries(allRes).forEach(([k, r]) => {
+    const sp = Math.max(...r.ll) - Math.min(...r.ll);
     spreads[k] = sp;
     totalSpread += sp;
   });
-  const factorImpacts = {};
-  Object.keys(spreads).forEach(k => {
-    factorImpacts[k] = totalSpread > 0 ? Math.round((spreads[k] / totalSpread) * 100) : 0;
+
+  const factorStats = {};
+  Object.entries(allRes).forEach(([k, r]) => {
+    factorStats[k] = {
+      highScore: r.highScore,
+      impactPct: totalSpread > 0 ? Math.round((spreads[k] / totalSpread) * 100) : 0
+    };
   });
 
   let bestIdx = 0;
   probs.forEach((p, idx) => { if (p > probs[bestIdx]) bestIdx = idx; });
   const highProb = Number((probs[4] + probs[5]).toFixed(1));
-  return { probs, best: bestIdx + 1, highProb, factorImpacts };
+  return { probs, best: bestIdx + 1, highProb, factorStats };
 }
 
 function addCount(key, delta) {
@@ -1079,46 +1135,24 @@ function recalcAll() {
   `).join('');
   document.getElementById('settingBars').innerHTML = barsHtml;
 
-  // 設定推測詳細タブもリアルタイム同期
   renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, est);
 }
 
 // ==========================================
-// 5-B. 設定推測詳細タブの描画（設定6近似度バー＆影響度）
+// 6-B. 設定推測詳細タブの描画（統計的高設定支持度＆重み表示）
 // ==========================================
-function calcSetting6Proximity(actualDenom, specArr) {
-  if (!actualDenom || actualDenom <= 0) {
-    return { pct: 0, nearestLabel: '未計測', status: 'none' };
-  }
-  // 出現率ベース（1/分母）で設定1〜6のどこに近いかを線形補間
-  const r1 = 1 / specArr[0];
-  const r6 = 1 / specArr[5];
+function getNearestSettingLabel(actualDenom, specArr) {
+  if (!actualDenom || actualDenom <= 0) return '未計測';
   const rAct = 1 / actualDenom;
-
-  let pct = 0;
-  if (r6 <= r1) {
-    pct = rAct >= r6 ? 100 : 0;
-  } else {
-    pct = ((rAct - r1) / (r6 - r1)) * 100;
-  }
-  const clampedPct = Math.max(0, Math.min(100, Math.round(pct)));
-
-  // 最も近い設定番号を特定
   let bestS = 1;
   let minDiff = Infinity;
   specArr.forEach((d, idx) => {
     const diff = Math.abs((1 / d) - rAct);
-    if (diff < minDiff) {
-      minDiff = diff;
-      bestS = idx + 1;
-    }
+    if (diff < minDiff) { minDiff = diff; bestS = idx + 1; }
   });
-
-  let nearestLabel = `設定${bestS}近似`;
-  if (actualDenom <= specArr[5]) nearestLabel = '設定6以上！';
-  else if (actualDenom >= specArr[0]) nearestLabel = '設定1以下';
-
-  return { pct: clampedPct, nearestLabel, bestS };
+  if (actualDenom <= specArr[5]) return '設定6以上';
+  if (actualDenom >= specArr[0]) return '設定1以下';
+  return `設定${bestS}近似`;
 }
 
 function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, est) {
@@ -1127,105 +1161,63 @@ function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTo
 
   const bonusG = Math.max(tableTotalG, myG);
   const items = [
-    {
-      key: 'big',
-      title: 'BIG確率（台累計）',
-      games: bonusG,
-      count: tableTotalBig,
-      spec: m.big,
-      digits: 1
-    },
-    {
-      key: 'reg',
-      title: 'REG確率（台累計）',
-      games: bonusG,
-      count: tableTotalReg,
-      spec: m.reg,
-      digits: 1
-    },
-    {
-      key: 'chReg',
-      title: '🍒 チェリー重複 REG（個人）',
-      games: myG,
-      count: counts.chReg,
-      spec: m.chReg,
-      digits: 1
-    },
-    {
-      key: 'chBig',
-      title: '🍒 チェリー重複 BIG（個人）',
-      games: myG,
-      count: counts.chBig,
-      spec: m.chBig,
-      digits: 1
-    },
-    {
-      key: 'grape',
-      title: `🍇 ${m.labels ? m.labels.grape : 'ぶどう'}確率（個人）`,
-      games: myG,
-      count: counts.grape,
-      spec: m.grape,
-      digits: 2
-    },
-    {
-      key: 'cherry',
-      title: `🍒 ${m.labels ? m.labels.cherry : 'チェリー'}確率（個人）`,
-      games: myG,
-      count: counts.cherry,
-      spec: m.cherry,
-      digits: 1
-    }
+    { key: 'reg',    title: 'REG確率（台累計）', games: bonusG, count: tableTotalReg, spec: m.reg, digits: 1 },
+    { key: 'chReg',  title: '🍒 チェリー重複 REG（個人）', games: myG, count: counts.chReg, spec: m.chReg, digits: 1 },
+    { key: 'grape',  title: `🍇 ${m.labels ? m.labels.grape : 'ぶどう'}確率（個人）`, games: myG, count: counts.grape, spec: m.grape, digits: 2 },
+    { key: 'big',    title: 'BIG確率（台累計）', games: bonusG, count: tableTotalBig, spec: m.big, digits: 1 },
+    { key: 'chBig',  title: '🍒 チェリー重複 BIG（個人）', games: myG, count: counts.chBig, spec: m.chBig, digits: 1 },
+    { key: 'cherry', title: `🍒 ${m.labels ? m.labels.cherry : 'チェリー'}確率（個人）`, games: myG, count: counts.cherry, spec: m.cherry, digits: 1 }
   ];
 
-  // サマリーボックス
   const sumBox = document.getElementById('detailSummaryBox');
   if (bonusG <= 0 && myG <= 0) {
-    sumBox.innerHTML = '「🎰 実戦」タブで回転数とカウントを入力すると、各要素の設定6近似度バーと影響度がここに表示されます。';
+    sumBox.innerHTML = '「🎰 実戦」タブで回転数とカウントを入力すると、各要素の統計的高設定支持度と影響度がここに表示されます。';
   } else {
     sumBox.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span>最有力推測: <b style="color:var(--blue);font-size:14px;">設定${est.best}</b> (${est.probs[est.best - 1].toFixed(1)}%)</span>
         <span>設定5・6期待度: <b style="color:${est.highProb >= 50 ? 'var(--accent)' : 'var(--text)'};font-size:14px;">${est.highProb}%</b></span>
       </div>
-      <div style="color:var(--muted);font-size:11px;margin-top:3px;">台総回転: ${tableTotalG}G ／ 個人回転: ${myG}G</div>
+      <div style="color:var(--muted);font-size:11px;margin-top:3px;">台総回転: ${tableTotalG}G ／ 個人回転: ${myG}G（バー50%＝設定差中立）</div>
     `;
   }
 
-  // 各要素のカード描画
   const container = document.getElementById('factorBarsContainer');
   container.innerHTML = items.map(it => {
+    const fw = FACTOR_WEIGHTS[it.key];
+    const st = (est.factorStats && est.factorStats[it.key]) || { highScore: 50, impactPct: 0 };
     const actualDenom = (it.games > 0 && it.count > 0) ? (it.games / it.count) : 0;
     const actualStr = actualDenom > 0
       ? `1/${actualDenom.toFixed(it.digits)} (${it.count}回 / ${it.games}G)`
       : (it.games > 0 ? `0回 / ${it.games}G` : '未入力');
 
-    const prox = calcSetting6Proximity(actualDenom, it.spec);
-    const impactPct = (est.factorImpacts && est.factorImpacts[it.key]) || 0;
-    const isHigh = prox.pct >= 75;
+    const nearest = getNearestSettingLabel(actualDenom, it.spec);
+    const isHigh = st.highScore >= 70;
 
     return `
-      <div class="factor-card">
+      <div class="factor-card ${fw.tier === 'core' ? 'core' : fw.tier === 'sub' ? 'sub-factor' : 'ref-factor'}">
         <div class="factor-head">
-          <span class="factor-name">${it.title}</span>
-          <span class="impact-badge ${impactPct >= 25 ? 'strong' : ''}">影響度: ${impactPct}%</span>
+          <div class="factor-name">
+            <span class="weight-tag ${fw.badgeClass}">${fw.tierLabel}</span>${it.title}
+          </div>
+          <span class="impact-badge ${st.impactPct >= 25 ? 'strong' : ''}">影響度: ${st.impactPct}%</span>
         </div>
         <div class="factor-prob-row">
           <span>実測: <b>${actualStr}</b></span>
-          <span class="pill ${isHigh ? 'high' : ''}">${prox.nearestLabel} (${prox.pct}%)</span>
+          <span class="pill ${isHigh ? 'high' : ''}">${nearest} (高設定支持 ${st.highScore}%)</span>
         </div>
         <div class="prox-bar-wrap">
-          <div class="prox-bar-fill" style="width:${prox.pct}%"></div>
+          <div class="prox-bar-fill" style="width:${st.highScore}%"></div>
         </div>
         <div class="prox-scale">
-          <span>設定1 (1/${it.spec[0]})</span>
-          <span>設定3 (1/${it.spec[2]})</span>
-          <span>設定6 (1/${it.spec[5]})</span>
+          <span>低設定寄り (1/${it.spec[0]})</span>
+          <span>中立 (1/${it.spec[2]})</span>
+          <span>高設定寄り (1/${it.spec[5]})</span>
         </div>
       </div>
     `;
   }).join('');
 
-  // 解析値テーブル描画
   const specTbl = document.getElementById('machineSpecTable');
   specTbl.innerHTML = `
     <thead>
@@ -1246,7 +1238,7 @@ function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTo
 }
 
 // ==========================================
-// 6. 実戦保存 ＆ 店舗情報（利用者向け過去カルテ閲覧）
+// 7. 実戦保存 ＆ 店舗情報
 // ==========================================
 async function savePlayLog() {
   if (!sbClient) return alert('先に「収支/設定」タブからSupabase接続設定を保存してください。');
@@ -1449,7 +1441,7 @@ async function loadPlayLogsList() {
 }
 
 // ==========================================
-// 7. 管理者専用：台カルテ登録＆公式マスタ更新（RPC検証付き）
+// 8. 管理者専用：台カルテ登録＆公式マスタ更新
 // ==========================================
 function autoFillPublicMachine() {
   const hallId = document.getElementById('pubHall').value;
