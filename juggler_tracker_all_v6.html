@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GUNMA JUGGLER DB v8.2 | 群馬10店舗・設定推測＆台番カルテ</title>
+<title>GUNMA JUGGLER DB v8.4 | 群馬10店舗・設定推測＆台番カルテ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -19,6 +19,7 @@
     --blue: #3b82f6;
     --amber: #f59e0b;
     --purple: #a855f7;
+    --pink: #ec4899;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -106,20 +107,22 @@
   }
   .karte-row:last-child { border-bottom: none; }
 
-  /* カウンターボタン */
-  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  /* カウンターボタン（6ボタン・チェリー重複対応） */
+  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 10px 0; }
   .cnt-btn {
     background: var(--card-sub); border: 1px solid var(--border);
-    border-radius: 12px; padding: 12px 10px; text-align: center;
+    border-radius: 12px; padding: 10px 8px; text-align: center;
     cursor: pointer; user-select: none; position: relative;
   }
   .cnt-btn:active { transform: scale(0.97); }
   .cnt-btn.big { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.12); }
   .cnt-btn.reg { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); }
+  .cnt-btn.ch-big { border-color: rgba(236, 72, 153, 0.55); background: rgba(236, 72, 153, 0.13); }
+  .cnt-btn.ch-reg { border-color: rgba(251, 146, 60, 0.55); background: rgba(251, 146, 60, 0.13); }
   .cnt-btn.grape { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); }
   .cnt-btn.cherry { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.12); }
-  .cnt-label { font-size: 12px; font-weight: 700; color: var(--muted); }
-  .cnt-val { font-size: 26px; font-weight: 800; margin: 2px 0; }
+  .cnt-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .cnt-val { font-size: 24px; font-weight: 800; margin: 1px 0; }
   .cnt-prob { font-size: 12px; color: var(--text); font-weight: 600; }
   .cnt-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
   .minus-chip {
@@ -136,6 +139,46 @@
   .est-bar-fill.high { background: var(--accent); }
   .est-pct { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 
+  /* 設定推測詳細カード・要素別設定6近似バー */
+  .factor-card {
+    background: var(--card-sub); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; margin-bottom: 9px;
+  }
+  .factor-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px;
+  }
+  .factor-name { font-weight: 700; font-size: 13px; }
+  .factor-prob-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; margin-bottom: 6px;
+  }
+  .prox-bar-wrap {
+    position: relative; height: 12px; background: #12151e;
+    border-radius: 999px; overflow: hidden; border: 1px solid var(--border);
+  }
+  .prox-bar-fill {
+    height: 100%; border-radius: 999px; transition: width 0.3s;
+    background: linear-gradient(90deg, #3b82f6 0%, #10b981 55%, #ef4444 100%);
+  }
+  .prox-scale {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--muted); margin-top: 3px;
+  }
+  .impact-badge {
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+    background: rgba(59, 130, 246, 0.16); color: #93c5fd;
+  }
+  .impact-badge.strong { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  .spec-table {
+    width: 100%; border-collapse: collapse; font-size: 11px; text-align: center;
+  }
+  .spec-table th, .spec-table td {
+    padding: 5px 3px; border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+  }
+  .spec-table th { color: var(--muted); font-weight: 700; }
+
   .btn {
     width: 100%; padding: 11px; border-radius: 9px; border: none;
     font-weight: 700; font-size: 14px; cursor: pointer;
@@ -145,27 +188,27 @@
   .btn-green { background: var(--green); color: #062118; }
   .btn-sub { background: var(--card-sub); color: var(--text); border: 1px solid var(--border); }
 
-  /* ボトムナビ（一般3タブ / 管理者4タブ動的切替） */
+  /* ボトムナビ（一般4タブ / 管理者5タブ動的切替） */
   nav.bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
     background: rgba(20, 23, 31, 0.96); backdrop-filter: blur(10px);
     border-top: 1px solid var(--border);
-    display: grid; grid-template-columns: repeat(3, 1fr);
+    display: grid; grid-template-columns: repeat(4, 1fr);
     padding: 6px 0 max(6px, env(safe-area-inset-bottom));
   }
   nav.bottom-nav.admin-mode {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
   .nav-item {
     background: none; border: none; color: var(--muted);
-    font-size: 11px; font-weight: 600; display: flex; flex-direction: column;
+    font-size: 10px; font-weight: 600; display: flex; flex-direction: column;
     align-items: center; gap: 3px; cursor: pointer; padding: 4px 0;
   }
   .nav-item.active { color: var(--blue); }
   .nav-item.admin-tab { display: none; color: #fca5a5; }
   nav.bottom-nav.admin-mode .nav-item.admin-tab { display: flex; }
   .nav-item.admin-tab.active { color: var(--accent); }
-  .nav-icon { font-size: 18px; }
+  .nav-icon { font-size: 17px; }
 
   .pill {
     display: inline-block; padding: 2px 7px; border-radius: 6px;
@@ -185,7 +228,7 @@
 <body>
 
 <header>
-  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.2</span></div>
+  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.4</span></div>
   <div class="header-badges">
     <span id="adminModeBadge" class="badge-admin">🛡️ 管理者</span>
     <span id="dbStatusBadge" class="badge-db">DB未接続</span>
@@ -195,7 +238,7 @@
 
 <div class="container">
 
-  <!-- ==================== 1. 実戦カウンター＆台番カルテ（一般・管理者共通） ==================== -->
+  <!-- ==================== 1. 実戦カウンター＆台番カルテ ==================== -->
   <section id="tab-play" class="tab-page active">
     <div class="card">
       <div class="card-title">
@@ -228,13 +271,11 @@
         <span id="exchangeRateLabel" style="font-size:11px;color:var(--amber);">5.56枚交換</span>
       </div>
 
-      <!-- 朝イチ0G vs 途中から 切り替えスイッチ -->
       <div class="mode-switch">
         <button type="button" id="btnModeZero" class="mode-btn active" onclick="setPlayMode('zero')">🌅 朝イチ 0Gから</button>
         <button type="button" id="btnModeMid" class="mode-btn" onclick="setPlayMode('mid')">🔄 途中から打ち始め</button>
       </div>
 
-      <!-- 途中からモードの時だけ展開する前任者データ入力欄 -->
       <div id="midStartPanel" class="mid-start-panel">
         <div style="font-size:11px;font-weight:700;color:#fbbf24;margin-bottom:6px;">
           📌 着席時点の台データ（前任者分＋自分のボーナスを合算して設定推測）
@@ -282,42 +323,56 @@
       </div>
     </div>
 
-    <!-- 小役・ボーナスカウンター -->
+    <!-- 小役・ボーナス・チェリー重複カウンター（6ボタン構成） -->
     <div class="counter-grid">
       <div class="cnt-btn big" onclick="addCount('big', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('big', -1)">-1</span>
-        <div class="cnt-label">自分 BIG (BB)</div>
+        <div class="cnt-label">自分 BIG (合計)</div>
         <div class="cnt-val" id="valBig">0</div>
-        <div class="cnt-prob" id="probBig">1/---</div>
-        <div class="cnt-sub" id="totalBigSub">台累計: 0回</div>
+        <div class="cnt-prob" id="probBig">個人 1/---</div>
+        <div class="cnt-sub" id="totalBigSub">台累計: 0回 (単独0)</div>
       </div>
       <div class="cnt-btn reg" onclick="addCount('reg', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('reg', -1)">-1</span>
-        <div class="cnt-label">自分 REG (RB)</div>
+        <div class="cnt-label">自分 REG (合計)</div>
         <div class="cnt-val" id="valReg">0</div>
-        <div class="cnt-prob" id="probReg">1/---</div>
-        <div class="cnt-sub" id="totalRegSub">台累計: 0回</div>
+        <div class="cnt-prob" id="probReg">個人 1/---</div>
+        <div class="cnt-sub" id="totalRegSub">台累計: 0回 (単独0)</div>
+      </div>
+      <div class="cnt-btn ch-big" onclick="addCherryBonus('chBig', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addCherryBonus('chBig', -1)">-1</span>
+        <div class="cnt-label">🍒 重複 BIG</div>
+        <div class="cnt-val" id="valChBig">0</div>
+        <div class="cnt-prob" id="probChBig">1/---</div>
+        <div class="cnt-sub">押すと自分BIGも+1</div>
+      </div>
+      <div class="cnt-btn ch-reg" onclick="addCherryBonus('chReg', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addCherryBonus('chReg', -1)">-1</span>
+        <div class="cnt-label">🍒 重複 REG</div>
+        <div class="cnt-val" id="valChReg">0</div>
+        <div class="cnt-prob" id="probChReg">1/---</div>
+        <div class="cnt-sub">押すと自分REGも+1</div>
       </div>
       <div class="cnt-btn grape" onclick="addCount('grape', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('grape', -1)">-1</span>
-        <div class="cnt-label">ぶどう / ベル</div>
+        <div class="cnt-label">🍇 ぶどう / ベル</div>
         <div class="cnt-val" id="valGrape">0</div>
         <div class="cnt-prob" id="probGrape">1/---</div>
         <div class="cnt-sub">個人G基準</div>
       </div>
       <div class="cnt-btn cherry" onclick="addCount('cherry', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('cherry', -1)">-1</span>
-        <div class="cnt-label">チェリー</div>
+        <div class="cnt-label">🍒 チェリー</div>
         <div class="cnt-val" id="valCherry">0</div>
         <div class="cnt-prob" id="probCherry">1/---</div>
         <div class="cnt-sub">個人G基準</div>
       </div>
     </div>
 
-    <!-- 設定推測結果 -->
+    <!-- 設定推測結果サマリー -->
     <div class="card">
       <div class="card-title">
-        <span>📊 設定推測（台累計ボーナス＋個人小役）</span>
+        <span>📊 設定推測（台累計＋個人小役＋チェリー重複）</span>
         <span id="combProbBadge" class="pill">台合算 1/---</span>
       </div>
       <div id="settingBars"></div>
@@ -328,7 +383,30 @@
     </div>
   </section>
 
-  <!-- ==================== 2. 店舗情報＆台番過去カルテ閲覧（一般利用者メイン画面） ==================== -->
+  <!-- ==================== 2. 設定推測詳細タブ（新設：要素別設定6近似度＆影響度） ==================== -->
+  <section id="tab-detail" class="tab-page">
+    <div class="card">
+      <div class="card-title">
+        <span>🎯 要素別・設定6近似度 ＆ 推測影響度分析</span>
+        <span id="detailMachineBadge" class="pill high">マイジャグラーV</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5;">
+        バーは<b>「設定1理論値（0%）〜 設定6理論値（100%）」</b>のどこに位置するかを示し、<b>影響度（%）</b>はその要素が今回の設定推測結果にどれだけ強く寄与しているかを表します。
+      </div>
+      <div id="detailSummaryBox" style="background:var(--card-sub);padding:9px 10px;border-radius:8px;margin-bottom:10px;font-size:12px;"></div>
+      <div id="factorBarsContainer"></div>
+    </div>
+
+    <!-- 選択中機種の設定1〜6解析スペック一覧表 -->
+    <div class="card">
+      <div class="card-title"><span>📋 選択機種の設定1〜6 理論値テーブル</span></div>
+      <div style="overflow-x:auto;">
+        <table class="spec-table" id="machineSpecTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. 店舗情報＆台番過去カルテ閲覧 ==================== -->
   <section id="tab-halls" class="tab-page">
     <div class="card">
       <div class="card-title"><span>🏯 群馬厳選10店舗・公式台番マップ</span></div>
@@ -336,7 +414,6 @@
       <div id="hallGuideDetail"></div>
     </div>
 
-    <!-- 利用者向け：店舗別の過去データ（台番カルテ）閲覧・台番絞り込み -->
     <div class="card">
       <div class="card-title">
         <span>📈 この店舗の過去データ・高設定カルテ</span>
@@ -365,7 +442,7 @@
     </div>
   </section>
 
-  <!-- ==================== 3. 収支履歴 ＆ DB・管理者ログイン ==================== -->
+  <!-- ==================== 4. 収支履歴 ＆ DB・管理者ログイン ==================== -->
   <section id="tab-settings" class="tab-page">
     <div class="card">
       <div class="card-title">
@@ -383,8 +460,8 @@
         <input type="text" id="cfgUrl" placeholder="https://xxxxxxxxxxxx.supabase.co">
       </div>
       <div style="margin-bottom:8px;">
-        <label>Supabase Publishable key</label>
-        <input type="password" id="cfgKey" placeholder="sb_publishable_...">
+        <label>Supabase Legacy anon public key</label>
+        <input type="password" id="cfgKey" placeholder="eyJhbGci...">
       </div>
       <div style="margin-bottom:10px;">
         <label>グループ合言葉（秘密の部屋ID：仲間と同じ文字列を設定）</label>
@@ -393,7 +470,6 @@
       <button class="btn btn-green" onclick="saveDbConfig()">接続設定を保存して同期</button>
     </div>
 
-    <!-- 管理者ログイン入口 -->
     <div class="card" style="border-color: rgba(239,68,68,0.35);">
       <div class="card-title"><span style="color:#fca5a5;">🛡️ 管理者モード切替（データ登録・マスタ更新用）</span></div>
       <p style="font-size:11px;color:var(--muted);margin:0 0 8px 0;">
@@ -406,7 +482,7 @@
     </div>
   </section>
 
-  <!-- ==================== 4. 管理者専用タブ（認証時のみ表示） ==================== -->
+  <!-- ==================== 5. 管理者専用タブ（認証時のみ表示） ==================== -->
   <section id="tab-admin" class="tab-page">
     <div class="card" style="border-color: rgba(239,68,68,0.45);">
       <div class="card-title"><span style="color:#fca5a5;">📥 管理者専用：店舗公開データ（台カルテ）登録</span></div>
@@ -490,6 +566,7 @@
 
 <nav id="bottomNav" class="bottom-nav">
   <button class="nav-item active" onclick="switchTab('play', this)"><span class="nav-icon">🎰</span>実戦</button>
+  <button class="nav-item" onclick="switchTab('detail', this)"><span class="nav-icon">📊</span>推測詳細</button>
   <button class="nav-item" onclick="switchTab('halls', this)"><span class="nav-icon">🏯</span>店舗情報</button>
   <button class="nav-item" onclick="switchTab('settings', this)"><span class="nav-icon">⚙️</span>収支/設定</button>
   <button class="nav-item admin-tab" onclick="switchTab('admin', this)"><span class="nav-icon">🛡️</span>管理</button>
@@ -506,91 +583,121 @@ const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmF
 // 1. 群馬厳選10店舗マスタ
 // ==========================================
 const GUNMA_HALLS = [
-  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 5.56, eventDays: '7のつく日・27日', note: '大型旗艦店。4桁台番あり。ゴゴ3が30台規模など主力ジャグラーの多台数並びが狙い目。' },
+  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 5.56, eventDays: '7のつく日・27日', note: '大型旗艦店。4桁台番あり。ゴゴ3やマイVI・マイVの多台数並びが狙い目。' },
   { id: 'dstation_maebashi_otone', area: '前橋', name: "Super D'station前橋大利根店", rate: 5.56, eventDays: '3・9のつく日', note: 'P-WORLDスマフロ対応。前橋インター対抗の有力店。' },
-  { id: 'dstation_takasaki', area: '高崎', name: "Super D'station高崎本店", rate: 5.56, eventDays: '3・9のつく日・22日', note: 'P-WORLDスマフロ対応。高崎エリアのDステ旗艦店。' },
+  { id: 'dstation_takasaki', area: '高崎', name: "Super D'station高崎本店", rate: 5.56, eventDays: '3・9のつく日・22日', note: 'ジャグラー114台設置。右上上壁マイV(994〜1003)や中央アイランドマイVIが主力。' },
   { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.56, eventDays: '3・9のつく日', note: '5.56枚交換。Dステ高崎本店との3・9のつく日競合が熱い。' },
   { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 5.56, eventDays: '7のつく日', note: '高崎南部のマルハン拠点。7のつく日のジャグラーベース重視。' },
   { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎三室町エリア。八斗島店との2店舗体制で3・9のつく日が軸。' },
   { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎南部の3・9主力店。' },
-  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 5.56, eventDays: '7のつく日', note: '伊勢崎エリアの大型マルハン。7のつく日のメイン機種配分に注目。' },
+  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 5.56, eventDays: '7のつく日', note: 'ジャグラー131台。右下円形島のマイVI(745〜759)と左下壁列ゴゴ3(962〜981)が看板。' },
   { id: 'dstation_ota', area: '太田', name: "Super D'station太田店", rate: 5.56, eventDays: '3・9のつく日', note: '46枚スロ473台。左下入口付近にジャグラー6列島（マイV/VI・ネオアイム・ゴゴ3等）。' },
   { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 5.56, eventDays: '7のつく日・5のつく日', note: 'トイレ側860〜871番台にマイジャグVI/V、通路側820〜827にマイVI配置。' }
 ];
 
 // ==========================================
-// 2. ジャグラー（＋BT機）機種スペック解析マスタ
+// 2. ジャグラー（＋BT機）機種スペック解析マスタ（チェリー重複BB/RB確率搭載）
 // ==========================================
 const MACHINES = {
   my5: {
     name: 'マイジャグラーV',
-    big:   [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
-    reg:   [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
-    grape: [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
-    cherry:[38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    chBig:  [1456.4, 1456.4, 1424.7, 1365.3, 1260.3, 1170.3],
+    chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
+    grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
+    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
   },
   my6: {
     name: 'マイジャグラーVI',
-    big:   [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
-    reg:   [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
-    grape: [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
-    cherry:[38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    chBig:  [1456.4, 1456.4, 1424.7, 1365.3, 1260.3, 1170.3],
+    chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
+    grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
+    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
   },
   gogo3: {
     name: 'Sゴーゴージャグラー3KA',
-    big:   [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
-    reg:   [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
-    grape: [6.25,  6.20,  6.15,  6.07,  6.00,  5.92],
-    cherry:[36.4,  36.2,  35.8,  35.4,  34.9,  34.5]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
+    reg:    [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
+    chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1213.6],
+    chReg:  [1170.3, 1092.3, 993.0,  862.3,  780.2,  728.2],
+    grape:  [6.25,  6.20,  6.15,  6.07,  6.00,  5.92],
+    cherry: [36.4,  36.2,  35.8,  35.4,  34.9,  34.5]
   },
   neo_im: {
     name: 'ネオアイムジャグラーEX',
-    big:   [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
-    reg:   [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
-    grape: [6.02,  6.02,  6.02,  6.02,  6.02,  5.78],
-    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
+    reg:    [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
+    chBig:  [1092.3, 1092.3, 1092.3, 1024.0, 1024.0, 993.0],
+    chReg:  [1489.5, 1310.7, 1057.0, 993.0,  780.2,  780.2],
+    grape:  [6.02,  6.02,  6.02,  6.02,  6.02,  5.78],
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
   funky2: {
     name: 'ファンキージャグラー2',
-    big:   [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
-    reg:   [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
-    grape: [5.94,  5.92,  5.88,  5.83,  5.76,  5.67],
-    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
+    reg:    [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
+    chBig:  [1365.3, 1310.7, 1285.0, 1236.5, 1170.3, 1057.0],
+    chReg:  [1424.7, 1310.7, 1170.3, 1024.0, 936.2,  819.2],
+    grape:  [5.94,  5.92,  5.88,  5.83,  5.76,  5.67],
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
   happy3: {
     name: 'ハッピージャグラーV Ⅲ',
-    big:   [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
-    reg:   [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
-    grape: [6.04,  6.01,  5.98,  5.84,  5.81,  5.79],
-    cherry:[57.5,  57.5,  57.5,  57.5,  57.5,  57.5]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
+    reg:    [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
+    chBig:  [1310.7, 1285.0, 1236.5, 1170.3, 1092.3, 1024.0],
+    chReg:  [1170.3, 1057.0, 963.8,  862.3,  780.2,  728.2],
+    grape:  [6.04,  6.01,  5.98,  5.84,  5.81,  5.79],
+    cherry: [57.5,  57.5,  57.5,  57.5,  57.5,  57.5]
   },
   girls_ss: {
     name: 'ジャグラーガールズSS',
-    big:   [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
-    reg:   [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
-    grape: [5.98,  5.95,  5.92,  5.88,  5.83,  5.75],
-    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
+    reg:    [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
+    chBig:  [1365.3, 1337.5, 1285.0, 1213.6, 1170.3, 1092.3],
+    chReg:  [1213.6, 1110.8, 993.0,  885.6,  840.2,  780.2],
+    grape:  [5.98,  5.95,  5.92,  5.88,  5.83,  5.75],
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
   mr_jug: {
     name: 'ミスタージャグラー',
-    big:   [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
-    reg:   [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
-    grape: [6.29,  6.22,  6.15,  6.09,  6.02,  5.96],
-    cherry:[37.2,  37.2,  37.2,  37.2,  37.2,  37.2]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
+    reg:    [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
+    chBig:  [1394.4, 1365.3, 1310.7, 1236.5, 1191.6, 1149.8],
+    chReg:  [1213.6, 1129.9, 1040.3, 910.2,  809.1,  744.7],
+    grape:  [6.29,  6.22,  6.15,  6.09,  6.02,  5.96],
+    cherry: [37.2,  37.2,  37.2,  37.2,  37.2,  37.2]
   },
   ultra_miracle: {
     name: 'ウルトラミラクルジャグラー',
-    big:   [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
-    reg:   [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
-    grape: [5.93,  5.91,  5.88,  5.83,  5.77,  5.68],
-    cherry:[35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    big:    [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
+    reg:    [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
+    chBig:  [1337.5, 1285.0, 1260.3, 1191.6, 1129.9, 1040.3],
+    chReg:  [1365.3, 1260.3, 1092.3, 993.0,  910.2,  840.2],
+    grape:  [5.93,  5.91,  5.88,  5.83,  5.77,  5.68],
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
   },
   hanabi_bt: {
     name: '新ハナビ / BT技術介入機',
-    big:   [277.7, 275.4, 273.1, 268.6, 264.3, 259.0],
-    reg:   [385.5, 368.2, 344.9, 327.7, 309.1, 287.4],
-    grape: [7.60,  7.50,  7.40,  7.30,  7.20,  7.10],
-    cherry:[16.5,  16.3,  16.0,  15.8,  15.5,  15.2]
+    labels: { grape: '風鈴/ベル', cherry: '氷/チェリー' },
+    big:    [277.7, 275.4, 273.1, 268.6, 264.3, 259.0],
+    reg:    [385.5, 368.2, 344.9, 327.7, 309.1, 287.4],
+    chBig:  [1400.0, 1380.0, 1350.0, 1320.0, 1290.0, 1260.0],
+    chReg:  [1200.0, 1150.0, 1080.0, 1020.0, 960.0,  900.0],
+    grape:  [7.60,  7.50,  7.40,  7.30,  7.20,  7.10],
+    cherry: [16.5,  16.3,  16.0,  15.8,  15.5,  15.2]
   }
 };
 
@@ -600,7 +707,7 @@ const MACHINES = {
 let sbClient = null;
 let playMode = 'zero';
 let isAdmin = false;
-let counts = { big: 0, reg: 0, grape: 0, cherry: 0 };
+let counts = { big: 0, reg: 0, chBig: 0, chReg: 0, grape: 0, cherry: 0 };
 let cachedUnitMap = {};
 let deviceUserId = localStorage.getItem('jug_user_id');
 if (!deviceUserId) {
@@ -684,11 +791,10 @@ function initSelectors() {
     sel.innerHTML = Object.entries(MACHINES).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
   });
 
-  // 未設定端末ではデフォルトのURL・Publishable keyを自動セット
   if (!localStorage.getItem('jug_sb_url') && DEFAULT_SB_URL) {
     localStorage.setItem('jug_sb_url', DEFAULT_SB_URL);
   }
-  if (!localStorage.getItem('jug_sb_key') && DEFAULT_SB_KEY && !DEFAULT_SB_KEY.includes('ここにあなたの')) {
+  if (!localStorage.getItem('jug_sb_key') && DEFAULT_SB_KEY && !DEFAULT_SB_KEY.includes('ここに')) {
     localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY);
   }
 
@@ -807,53 +913,103 @@ async function onHallOrUnitChange() {
 }
 
 // ==========================================
-// 5. ベイズ設定推測エンジン＆収支計算
+// 5. ベイズ設定推測エンジン（チェリー重複BB/RB対応）＆要素別影響度分析
 // ==========================================
-function calcBayesianSetting(machineCode, totalTableG, totalTableBig, totalTableReg, myG, myGrape, myCherry) {
+function calcBayesianSetting(machineCode, totalTableG, totalTableBig, totalTableReg, myG, myGrape, myCherry, myChBig = 0, myChReg = 0) {
   const m = MACHINES[machineCode] || MACHINES.my5;
   if (totalTableG <= 0 && myG <= 0) {
-    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2 };
+    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2, factorImpacts: {} };
   }
   const bonusG = Math.max(totalTableG, myG);
-  let logLikelihoods = [];
+  let logLikelihoods = [0, 0, 0, 0, 0, 0];
+  const factorLL = {
+    big:    [0, 0, 0, 0, 0, 0],
+    reg:    [0, 0, 0, 0, 0, 0],
+    chBig:  [0, 0, 0, 0, 0, 0],
+    chReg:  [0, 0, 0, 0, 0, 0],
+    grape:  [0, 0, 0, 0, 0, 0],
+    cherry: [0, 0, 0, 0, 0, 0]
+  };
+
   for (let s = 0; s < 6; s++) {
     const pB = 1 / m.big[s];
     const pR = 1 / m.reg[s];
     const pG = 1 / m.grape[s];
     const pC = 1 / m.cherry[s];
+    const pCB = 1 / (m.chBig ? m.chBig[s] : 1350);
+    const pCR = 1 / (m.chReg ? m.chReg[s] : 1000);
 
-    let ll = 0;
     if (bonusG > 0) {
-      ll += totalTableBig * Math.log(pB) + Math.max(0, bonusG - totalTableBig) * Math.log(1 - pB);
-      ll += totalTableReg * Math.log(pR) + Math.max(0, bonusG - totalTableReg) * Math.log(1 - pR);
+      factorLL.big[s] = totalTableBig * Math.log(pB) + Math.max(0, bonusG - totalTableBig) * Math.log(1 - pB);
+      factorLL.reg[s] = totalTableReg * Math.log(pR) + Math.max(0, bonusG - totalTableReg) * Math.log(1 - pR);
     }
     if (myG > 0 && myGrape > 0) {
-      ll += myGrape * Math.log(pG) + Math.max(0, myG - myGrape) * Math.log(1 - pG);
+      factorLL.grape[s] = myGrape * Math.log(pG) + Math.max(0, myG - myGrape) * Math.log(1 - pG);
     }
     if (myG > 0 && myCherry > 0) {
-      ll += myCherry * Math.log(pC) + Math.max(0, myG - myCherry) * Math.log(1 - pC);
+      factorLL.cherry[s] = myCherry * Math.log(pC) + Math.max(0, myG - myCherry) * Math.log(1 - pC);
     }
-    logLikelihoods.push(ll);
+    if (myG > 0 && (myChBig > 0 || myChReg > 0 || counts.big > 0 || counts.reg > 0)) {
+      factorLL.chBig[s] = myChBig * Math.log(pCB) + Math.max(0, myG - myChBig) * Math.log(1 - pCB);
+      factorLL.chReg[s] = myChReg * Math.log(pCR) + Math.max(0, myG - myChReg) * Math.log(1 - pCR);
+    }
+
+    logLikelihoods[s] =
+      factorLL.big[s] + factorLL.reg[s] +
+      factorLL.chBig[s] + factorLL.chReg[s] +
+      factorLL.grape[s] + factorLL.cherry[s];
   }
+
   const maxLL = Math.max(...logLikelihoods);
   const weights = logLikelihoods.map(ll => Math.exp(ll - maxLL));
   const sumW = weights.reduce((a, b) => a + b, 0);
   const probs = weights.map(w => (w / sumW) * 100);
 
+  // 各要素が設定1〜6の尤度差に与えた情報量（レンジ幅）から影響度%を算出
+  const spreads = {};
+  let totalSpread = 0;
+  Object.keys(factorLL).forEach(k => {
+    const arr = factorLL[k];
+    const sp = Math.max(...arr) - Math.min(...arr);
+    spreads[k] = sp;
+    totalSpread += sp;
+  });
+  const factorImpacts = {};
+  Object.keys(spreads).forEach(k => {
+    factorImpacts[k] = totalSpread > 0 ? Math.round((spreads[k] / totalSpread) * 100) : 0;
+  });
+
   let bestIdx = 0;
   probs.forEach((p, idx) => { if (p > probs[bestIdx]) bestIdx = idx; });
   const highProb = Number((probs[4] + probs[5]).toFixed(1));
-  return { probs, best: bestIdx + 1, highProb };
+  return { probs, best: bestIdx + 1, highProb, factorImpacts };
 }
 
 function addCount(key, delta) {
   counts[key] = Math.max(0, (counts[key] || 0) + delta);
+  if (key === 'big' && counts.big < counts.chBig) counts.chBig = counts.big;
+  if (key === 'reg' && counts.reg < counts.chReg) counts.chReg = counts.reg;
+  recalcAll();
+}
+
+function addCherryBonus(key, delta) {
+  if (delta > 0) {
+    counts[key] = (counts[key] || 0) + 1;
+    if (key === 'chBig') counts.big = (counts.big || 0) + 1;
+    if (key === 'chReg') counts.reg = (counts.reg || 0) + 1;
+  } else {
+    if ((counts[key] || 0) > 0) {
+      counts[key] -= 1;
+      if (key === 'chBig') counts.big = Math.max(0, (counts.big || 0) - 1);
+      if (key === 'chReg') counts.reg = Math.max(0, (counts.reg || 0) - 1);
+    }
+  }
   recalcAll();
 }
 
 function resetCounter() {
   if (!confirm('現在のカウントと回転数をリセットしますか？')) return;
-  counts = { big: 0, reg: 0, grape: 0, cherry: 0 };
+  counts = { big: 0, reg: 0, chBig: 0, chReg: 0, grape: 0, cherry: 0 };
   document.getElementById('startG').value = 0;
   document.getElementById('startBig').value = 0;
   document.getElementById('startReg').value = 0;
@@ -888,14 +1044,20 @@ function recalcAll() {
 
   document.getElementById('valBig').textContent = counts.big;
   document.getElementById('valReg').textContent = counts.reg;
+  document.getElementById('valChBig').textContent = counts.chBig;
+  document.getElementById('valChReg').textContent = counts.chReg;
   document.getElementById('valGrape').textContent = counts.grape;
   document.getElementById('valCherry').textContent = counts.cherry;
 
-  document.getElementById('totalBigSub').textContent = `台累計: ${tableTotalBig}回`;
-  document.getElementById('totalRegSub').textContent = `台累計: ${tableTotalReg}回`;
+  const soloBig = Math.max(0, counts.big - counts.chBig);
+  const soloReg = Math.max(0, counts.reg - counts.chReg);
+  document.getElementById('totalBigSub').textContent = `台累計: ${tableTotalBig}回 (単独${soloBig})`;
+  document.getElementById('totalRegSub').textContent = `台累計: ${tableTotalReg}回 (単独${soloReg})`;
 
   document.getElementById('probBig').textContent = counts.big > 0 && myG > 0 ? `個人 1/${(myG / counts.big).toFixed(1)}` : '個人 1/---';
   document.getElementById('probReg').textContent = counts.reg > 0 && myG > 0 ? `個人 1/${(myG / counts.reg).toFixed(1)}` : '個人 1/---';
+  document.getElementById('probChBig').textContent = counts.chBig > 0 && myG > 0 ? `1/${(myG / counts.chBig).toFixed(1)}` : '1/---';
+  document.getElementById('probChReg').textContent = counts.chReg > 0 && myG > 0 ? `1/${(myG / counts.chReg).toFixed(1)}` : '1/---';
   document.getElementById('probGrape').textContent = counts.grape > 0 && myG > 0 ? `1/${(myG / counts.grape).toFixed(2)}` : '1/---';
   document.getElementById('probCherry').textContent = counts.cherry > 0 && myG > 0 ? `1/${(myG / counts.cherry).toFixed(1)}` : '1/---';
 
@@ -905,7 +1067,7 @@ function recalcAll() {
     : '台合算 1/---';
 
   const machineCode = document.getElementById('playMachine').value;
-  const est = calcBayesianSetting(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, counts.grape, counts.cherry);
+  const est = calcBayesianSetting(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, counts.grape, counts.cherry, counts.chBig, counts.chReg);
   window._lastEst = est;
 
   const barsHtml = est.probs.map((p, idx) => `
@@ -916,6 +1078,171 @@ function recalcAll() {
     </div>
   `).join('');
   document.getElementById('settingBars').innerHTML = barsHtml;
+
+  // 設定推測詳細タブもリアルタイム同期
+  renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, est);
+}
+
+// ==========================================
+// 5-B. 設定推測詳細タブの描画（設定6近似度バー＆影響度）
+// ==========================================
+function calcSetting6Proximity(actualDenom, specArr) {
+  if (!actualDenom || actualDenom <= 0) {
+    return { pct: 0, nearestLabel: '未計測', status: 'none' };
+  }
+  // 出現率ベース（1/分母）で設定1〜6のどこに近いかを線形補間
+  const r1 = 1 / specArr[0];
+  const r6 = 1 / specArr[5];
+  const rAct = 1 / actualDenom;
+
+  let pct = 0;
+  if (r6 <= r1) {
+    pct = rAct >= r6 ? 100 : 0;
+  } else {
+    pct = ((rAct - r1) / (r6 - r1)) * 100;
+  }
+  const clampedPct = Math.max(0, Math.min(100, Math.round(pct)));
+
+  // 最も近い設定番号を特定
+  let bestS = 1;
+  let minDiff = Infinity;
+  specArr.forEach((d, idx) => {
+    const diff = Math.abs((1 / d) - rAct);
+    if (diff < minDiff) {
+      minDiff = diff;
+      bestS = idx + 1;
+    }
+  });
+
+  let nearestLabel = `設定${bestS}近似`;
+  if (actualDenom <= specArr[5]) nearestLabel = '設定6以上！';
+  else if (actualDenom >= specArr[0]) nearestLabel = '設定1以下';
+
+  return { pct: clampedPct, nearestLabel, bestS };
+}
+
+function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, est) {
+  const m = MACHINES[machineCode] || MACHINES.my5;
+  document.getElementById('detailMachineBadge').textContent = m.name;
+
+  const bonusG = Math.max(tableTotalG, myG);
+  const items = [
+    {
+      key: 'big',
+      title: 'BIG確率（台累計）',
+      games: bonusG,
+      count: tableTotalBig,
+      spec: m.big,
+      digits: 1
+    },
+    {
+      key: 'reg',
+      title: 'REG確率（台累計）',
+      games: bonusG,
+      count: tableTotalReg,
+      spec: m.reg,
+      digits: 1
+    },
+    {
+      key: 'chReg',
+      title: '🍒 チェリー重複 REG（個人）',
+      games: myG,
+      count: counts.chReg,
+      spec: m.chReg,
+      digits: 1
+    },
+    {
+      key: 'chBig',
+      title: '🍒 チェリー重複 BIG（個人）',
+      games: myG,
+      count: counts.chBig,
+      spec: m.chBig,
+      digits: 1
+    },
+    {
+      key: 'grape',
+      title: `🍇 ${m.labels ? m.labels.grape : 'ぶどう'}確率（個人）`,
+      games: myG,
+      count: counts.grape,
+      spec: m.grape,
+      digits: 2
+    },
+    {
+      key: 'cherry',
+      title: `🍒 ${m.labels ? m.labels.cherry : 'チェリー'}確率（個人）`,
+      games: myG,
+      count: counts.cherry,
+      spec: m.cherry,
+      digits: 1
+    }
+  ];
+
+  // サマリーボックス
+  const sumBox = document.getElementById('detailSummaryBox');
+  if (bonusG <= 0 && myG <= 0) {
+    sumBox.innerHTML = '「🎰 実戦」タブで回転数とカウントを入力すると、各要素の設定6近似度バーと影響度がここに表示されます。';
+  } else {
+    sumBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span>最有力推測: <b style="color:var(--blue);font-size:14px;">設定${est.best}</b> (${est.probs[est.best - 1].toFixed(1)}%)</span>
+        <span>設定5・6期待度: <b style="color:${est.highProb >= 50 ? 'var(--accent)' : 'var(--text)'};font-size:14px;">${est.highProb}%</b></span>
+      </div>
+      <div style="color:var(--muted);font-size:11px;margin-top:3px;">台総回転: ${tableTotalG}G ／ 個人回転: ${myG}G</div>
+    `;
+  }
+
+  // 各要素のカード描画
+  const container = document.getElementById('factorBarsContainer');
+  container.innerHTML = items.map(it => {
+    const actualDenom = (it.games > 0 && it.count > 0) ? (it.games / it.count) : 0;
+    const actualStr = actualDenom > 0
+      ? `1/${actualDenom.toFixed(it.digits)} (${it.count}回 / ${it.games}G)`
+      : (it.games > 0 ? `0回 / ${it.games}G` : '未入力');
+
+    const prox = calcSetting6Proximity(actualDenom, it.spec);
+    const impactPct = (est.factorImpacts && est.factorImpacts[it.key]) || 0;
+    const isHigh = prox.pct >= 75;
+
+    return `
+      <div class="factor-card">
+        <div class="factor-head">
+          <span class="factor-name">${it.title}</span>
+          <span class="impact-badge ${impactPct >= 25 ? 'strong' : ''}">影響度: ${impactPct}%</span>
+        </div>
+        <div class="factor-prob-row">
+          <span>実測: <b>${actualStr}</b></span>
+          <span class="pill ${isHigh ? 'high' : ''}">${prox.nearestLabel} (${prox.pct}%)</span>
+        </div>
+        <div class="prox-bar-wrap">
+          <div class="prox-bar-fill" style="width:${prox.pct}%"></div>
+        </div>
+        <div class="prox-scale">
+          <span>設定1 (1/${it.spec[0]})</span>
+          <span>設定3 (1/${it.spec[2]})</span>
+          <span>設定6 (1/${it.spec[5]})</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // 解析値テーブル描画
+  const specTbl = document.getElementById('machineSpecTable');
+  specTbl.innerHTML = `
+    <thead>
+      <tr>
+        <th style="text-align:left;">要素</th>
+        <th>設定1</th><th>設定2</th><th>設定3</th><th>設定4</th><th>設定5</th><th style="color:#fca5a5;">設定6</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td style="text-align:left;">BIG</td>${m.big.map(v => `<td>1/${v}</td>`).join('')}</tr>
+      <tr><td style="text-align:left;">REG</td>${m.reg.map(v => `<td>1/${v}</td>`).join('')}</tr>
+      <tr><td style="text-align:left;">重複REG</td>${m.chReg.map(v => `<td>1/${Math.round(v)}</td>`).join('')}</tr>
+      <tr><td style="text-align:left;">重複BIG</td>${m.chBig.map(v => `<td>1/${Math.round(v)}</td>`).join('')}</tr>
+      <tr><td style="text-align:left;">${m.labels ? m.labels.grape : 'ぶどう'}</td>${m.grape.map(v => `<td>1/${v}</td>`).join('')}</tr>
+      <tr><td style="text-align:left;">${m.labels ? m.labels.cherry : 'チェリー'}</td>${m.cherry.map(v => `<td>1/${v}</td>`).join('')}</tr>
+    </tbody>
+  `;
 }
 
 // ==========================================
@@ -935,6 +1262,9 @@ async function savePlayLog() {
   const profit = Math.floor((recover / hall.rate) * 100) - invest;
   const est = window._lastEst || { best: 1, highProb: 0 };
 
+  const modeNote = playMode === 'mid' ? `途中(${startG}G〜)` : '朝イチ0G〜';
+  const chNote = (counts.chBig > 0 || counts.chReg > 0) ? ` 重複B${counts.chBig}/R${counts.chReg}` : '';
+
   const payload = {
     group_code: getGroupCode(),
     user_id: deviceUserId,
@@ -952,7 +1282,7 @@ async function savePlayLog() {
     profit_yen: profit,
     est_setting: est.best,
     high_prob: est.highProb,
-    memo: playMode === 'mid' ? `途中打ち(${startG}G〜)` : '朝イチ0G〜'
+    memo: modeNote + chNote
   };
 
   const { error } = await sbClient.from('play_logs').insert(payload);
@@ -1144,7 +1474,7 @@ async function saveSinglePublicLog() {
   const reg = parseInt(document.getElementById('pubReg').value, 10) || 0;
 
   if (!unitNo || !playDate) return alert('台番号と日付を入力してください。');
-  const est = calcBayesianSetting(machineCode, totalG, big, reg, 0, 0, 0);
+  const est = calcBayesianSetting(machineCode, totalG, big, reg, 0, 0, 0, 0, 0);
 
   const row = [{
     group_code: 'OFFICIAL',
@@ -1189,7 +1519,7 @@ async function saveBulkPublicLogs() {
 
     const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
     const mCode = (mapped && MACHINES[mapped.machine_code]) ? mapped.machine_code : defaultMachine;
-    const est = calcBayesianSetting(mCode, totalG, big, reg, 0, 0, 0);
+    const est = calcBayesianSetting(mCode, totalG, big, reg, 0, 0, 0, 0, 0);
 
     rows.push({
       group_code: 'OFFICIAL',
@@ -1249,6 +1579,7 @@ function switchTab(tabName, btn) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('tab-' + tabName).classList.add('active');
   if (btn) btn.classList.add('active');
+  if (tabName === 'detail') recalcAll();
   if (tabName === 'halls') renderHallGuide();
   if (tabName === 'settings') loadPlayLogsList();
 }
