@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GUNMA JUGGLER DB v8.5 | 群馬10店舗・設定推測＆台番カルテ</title>
+<title>GUNMA JUGGLER DB v8.6 | 群馬10店舗・設定推測＆台番カルテ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -58,7 +58,7 @@
   }
   .card-title {
     font-size: 13px; font-weight: 700; color: var(--muted);
-    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px;
   }
 
   label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
@@ -107,8 +107,21 @@
   }
   .karte-row:last-child { border-bottom: none; }
 
-  /* カウンターボタン（6ボタン・チェリー重複対応） */
-  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 10px 0; }
+  /* カウンター上部ヘッダー */
+  .counter-toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 4px 2px 6px; font-size: 11px; color: var(--muted);
+  }
+  .toggle-chip {
+    background: var(--card-sub); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .toggle-chip.on {
+    background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7;
+  }
+
+  /* カウンターボタン（6ボタン・排反カウント設計） */
+  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; }
   .cnt-btn {
     background: var(--card-sub); border: 1px solid var(--border);
     border-radius: 12px; padding: 10px 8px; text-align: center;
@@ -121,6 +134,7 @@
   .cnt-btn.ch-reg { border-color: rgba(251, 146, 60, 0.55); background: rgba(251, 146, 60, 0.13); }
   .cnt-btn.grape { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); }
   .cnt-btn.cherry { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.12); }
+  .cnt-btn.disabled-look { opacity: 0.48; }
   .cnt-label { font-size: 11px; font-weight: 700; color: var(--muted); }
   .cnt-val { font-size: 24px; font-weight: 800; margin: 1px 0; }
   .cnt-prob { font-size: 12px; color: var(--text); font-weight: 600; }
@@ -139,14 +153,14 @@
   .est-bar-fill.high { background: var(--accent); }
   .est-pct { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 
-  /* 設定推測詳細カード・要素別設定6近似バー */
+  /* 設定推測詳細カード */
   .factor-card {
     background: var(--card-sub); border: 1px solid var(--border);
     border-radius: 10px; padding: 10px; margin-bottom: 9px;
   }
   .factor-card.core { border-left: 3px solid var(--amber); }
   .factor-card.sub-factor { border-left: 3px solid var(--blue); }
-  .factor-card.ref-factor { border-left: 3px solid var(--muted); opacity: 0.88; }
+  .factor-card.ref-factor { border-left: 3px solid var(--muted); opacity: 0.9; }
   .factor-head {
     display: flex; justify-content: space-between; align-items: center;
     margin-bottom: 4px; gap: 6px;
@@ -154,7 +168,7 @@
   .factor-name { font-weight: 700; font-size: 13px; }
   .factor-prob-row {
     display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; margin-bottom: 6px;
+    font-size: 12px; margin-bottom: 6px; gap: 6px; flex-wrap: wrap;
   }
   .prox-bar-wrap {
     position: relative; height: 11px; background: #12151e;
@@ -164,6 +178,7 @@
     height: 100%; border-radius: 999px; transition: width 0.3s;
     background: linear-gradient(90deg, #3b82f6 0%, #10b981 55%, #ef4444 100%);
   }
+  .prox-bar-fill.neutral { background: #475569; }
   .prox-scale {
     display: flex; justify-content: space-between;
     font-size: 10px; color: var(--muted); margin-top: 3px;
@@ -227,18 +242,23 @@
   .pill.high { background: var(--accent-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
   .pill.plus { background: rgba(16,185,129,0.15); color: #6ee7b7; }
   .pill.minus { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .session-status {
+    font-size: 11px; color: var(--muted); margin-top: 7px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
   .toast {
     position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
     background: #1e293b; border: 1px solid var(--blue); color: #fff;
     padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
     z-index: 99; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    white-space: nowrap;
   }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.5</span></div>
+  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.6</span></div>
   <div class="header-badges">
     <span id="adminModeBadge" class="badge-admin">🛡️ 管理者</span>
     <span id="dbStatusBadge" class="badge-db">DB未接続</span>
@@ -267,7 +287,7 @@
       </div>
       <div>
         <label>機種名（マスタ自動セット／入替時は自由変更可）</label>
-        <select id="playMachine" onchange="recalcAll()"></select>
+        <select id="playMachine" onchange="onMachineManualChange()"></select>
       </div>
       <div id="unitKartePreview" class="karte-box empty">
         店舗と台番号を入力すると、公式マスタの機種と過去の台番カルテ（BB/RB/推定設定）がここに表示されます。
@@ -288,7 +308,7 @@
 
       <div id="midStartPanel" class="mid-start-panel">
         <div style="font-size:11px;font-weight:700;color:#fbbf24;margin-bottom:6px;">
-          📌 着席時点の台データ（前任者分＋自分のボーナスを合算して設定推測）
+          📌 着席時点の台データ（前任者区間は合算確率、個人区間は単独/重複に分離して推測）
         </div>
         <div class="grid-3">
           <div>
@@ -333,75 +353,87 @@
       </div>
     </div>
 
-    <!-- 小役・ボーナス・チェリー重複カウンター（6ボタン構成） -->
+    <!-- カウンター設定バー -->
+    <div class="counter-toolbar">
+      <span>🛡️ 自動保存中（リロード保護）</span>
+      <button type="button" id="btnOverlapToggle" class="toggle-chip on" onclick="toggleOverlapMode()">
+        🍒 重複分離判別: ON
+      </button>
+    </div>
+
+    <!-- 小役・ボーナス・チェリー重複カウンター（6ボタン排反構成） -->
     <div class="counter-grid">
       <div class="cnt-btn big" onclick="addCount('big', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('big', -1)">-1</span>
-        <div class="cnt-label">自分 BIG (合計)</div>
+        <div class="cnt-label">自分 BIG (単独時はここ)</div>
         <div class="cnt-val" id="valBig">0</div>
         <div class="cnt-prob" id="probBig">個人 1/---</div>
-        <div class="cnt-sub" id="totalBigSub">台累計: 0回 (単独0)</div>
+        <div class="cnt-sub" id="totalBigSub">台累計: 0回 (個人非重複0)</div>
       </div>
       <div class="cnt-btn reg" onclick="addCount('reg', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('reg', -1)">-1</span>
-        <div class="cnt-label">自分 REG (合計)</div>
+        <div class="cnt-label">自分 REG (単独時はここ)</div>
         <div class="cnt-val" id="valReg">0</div>
         <div class="cnt-prob" id="probReg">個人 1/---</div>
-        <div class="cnt-sub" id="totalRegSub">台累計: 0回 (単独0)</div>
+        <div class="cnt-sub" id="totalRegSub">台累計: 0回 (個人非重複0)</div>
       </div>
-      <div class="cnt-btn ch-big" onclick="addCherryBonus('chBig', 1)">
+      <div class="cnt-btn ch-big" id="cardChBig" onclick="addCherryBonus('chBig', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCherryBonus('chBig', -1)">-1</span>
-        <div class="cnt-label">🍒 重複 BIG</div>
+        <div class="cnt-label" id="lblChBig">🍒 重複 BIG</div>
         <div class="cnt-val" id="valChBig">0</div>
         <div class="cnt-prob" id="probChBig">1/---</div>
-        <div class="cnt-sub">押すと自分BIGも+1</div>
+        <div class="cnt-sub">自分BIGも自動+1</div>
       </div>
-      <div class="cnt-btn ch-reg" onclick="addCherryBonus('chReg', 1)">
+      <div class="cnt-btn ch-reg" id="cardChReg" onclick="addCherryBonus('chReg', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCherryBonus('chReg', -1)">-1</span>
-        <div class="cnt-label">🍒 重複 REG</div>
+        <div class="cnt-label" id="lblChReg">🍒 重複 REG</div>
         <div class="cnt-val" id="valChReg">0</div>
         <div class="cnt-prob" id="probChReg">1/---</div>
-        <div class="cnt-sub">押すと自分REGも+1</div>
+        <div class="cnt-sub">自分REGも自動+1</div>
       </div>
       <div class="cnt-btn grape" onclick="addCount('grape', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('grape', -1)">-1</span>
-        <div class="cnt-label">🍇 ぶどう / ベル</div>
+        <div class="cnt-label" id="lblGrape">🍇 ぶどう</div>
         <div class="cnt-val" id="valGrape">0</div>
         <div class="cnt-prob" id="probGrape">1/---</div>
         <div class="cnt-sub">個人G基準</div>
       </div>
       <div class="cnt-btn cherry" onclick="addCount('cherry', 1)">
         <span class="minus-chip" onclick="event.stopPropagation(); addCount('cherry', -1)">-1</span>
-        <div class="cnt-label">🍒 チェリー</div>
+        <div class="cnt-label" id="lblCherry">🍒 非重複チェリー</div>
         <div class="cnt-val" id="valCherry">0</div>
         <div class="cnt-prob" id="probCherry">1/---</div>
-        <div class="cnt-sub">個人G基準</div>
+        <div class="cnt-sub" id="subCherry">非ペカ時のみタップ</div>
       </div>
     </div>
 
     <!-- 設定推測結果サマリー -->
     <div class="card">
       <div class="card-title">
-        <span>📊 設定推測（重み付けベイズ推定）</span>
+        <span>📊 設定推測（区間・単独/重複完全分離ベイズ）</span>
         <span id="combProbBadge" class="pill">台合算 1/---</span>
       </div>
       <div id="settingBars"></div>
       <div style="margin-top:10px;display:grid;grid-template-columns:2fr 1fr;gap:8px;">
-        <button class="btn btn-primary" onclick="savePlayLog()">☁️ 実戦＆収支をDB保存</button>
-        <button class="btn btn-sub" onclick="resetCounter()">リセット</button>
+        <button class="btn btn-primary" id="btnSavePlay" onclick="savePlayLog()">☁️ 実戦＆収支をDB保存</button>
+        <button class="btn btn-sub" onclick="resetCounter()">リセット(次台)</button>
+      </div>
+      <div class="session-status">
+        <span id="saveSyncState">状態: 未保存（新規記録）</span>
+        <span id="jstDateDisp"></span>
       </div>
     </div>
   </section>
 
-  <!-- ==================== 2. 設定推測詳細タブ（重み付け・主軸要素優先分析） ==================== -->
+  <!-- ==================== 2. 設定推測詳細タブ ==================== -->
   <section id="tab-detail" class="tab-page">
     <div class="card">
       <div class="card-title">
-        <span>🎯 設定差の重み付け分析 ＆ 要素別貢献度</span>
+        <span>🎯 要素別・高設定支持度 ＆ 情報寄与度分析</span>
         <span id="detailMachineBadge" class="pill high">マイジャグラーV</span>
       </div>
       <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5;">
-        設定差の大きい<b>「主軸（REG・重複REG・ぶどう）」</b>に高い重みを置き、設定差の小さい<b>「参考（チェリーBIG・通常チェリー）」</b>のヒキムラによるノイズを自動抑制して計算しています。
+        前任者区間（合算）と個人区間（非重複ボーナス・重複ボーナス・小役）を<b>二重計上なしで分離評価</b>しています。設定差の小さい要素は自然に情報寄与度（影響度%）が低く抑えられます。
       </div>
       <div id="detailSummaryBox" style="background:var(--card-sub);padding:9px 10px;border-radius:8px;margin-bottom:10px;font-size:12px;"></div>
       <div id="factorBarsContainer"></div>
@@ -409,7 +441,7 @@
 
     <!-- 選択中機種の設定1〜6解析スペック一覧表 -->
     <div class="card">
-      <div class="card-title"><span>📋 選択機種の設定1〜6 理論値テーブル</span></div>
+      <div class="card-title"><span>📋 選択機種の理論値テーブル（— は設定なし）</span></div>
       <div style="overflow-x:auto;">
         <table class="spec-table" id="machineSpecTable"></table>
       </div>
@@ -584,10 +616,32 @@
 
 <script>
 // ==========================================
-// 0. デフォルトSupabase接続設定（友人共有用・自動接続）
+// 0. デフォルトSupabase接続設定 ＆ JST日付ユーティリティ
 // ==========================================
 const DEFAULT_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
 const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA';
+const SESSION_STORAGE_KEY = 'jug_active_session_v86';
+
+function getJstTodayStr() {
+  try {
+    const parts = new Intl.DateTimeFormat('ja-JP', {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const y = parts.find(p => p.type === 'year').value;
+    const m = parts.find(p => p.type === 'month').value;
+    const d = parts.find(p => p.type === 'day').value;
+    return `${y}-${m}-${d}`;
+  } catch (e) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+}
 
 // ==========================================
 // 1. 群馬厳選10店舗マスタ
@@ -606,131 +660,134 @@ const GUNMA_HALLS = [
 ];
 
 // ==========================================
-// 2. ジャグラー（＋新ハナビ）機種スペック解析マスタ（確定・実戦集計準拠版）
+// 2. 機種スペック解析マスタ（4〜6段階設定対応・存在しない設定は null）
+//    cherry は「非重複チェリー（または氷）」として重複ボーナスと排反定義
 // ==========================================
 const MACHINES = {
   my5: {
     name: 'マイジャグラーV',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '非ペカ時のみタップ' },
     big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
     reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
     chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1260.3],
     chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
     grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
-    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
+    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6],
+    cherryReliability: 0.35
   },
   my6: {
     name: 'マイジャグラーVI',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '非ペカ時のみタップ' },
     big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
     reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
     chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1260.3],
     chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
     grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
-    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6]
+    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6],
+    cherryReliability: 0.35
   },
   gogo3: {
     name: 'Sゴーゴージャグラー3KA',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '非ペカ時のみタップ' },
     big:    [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
     reg:    [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
     chBig:  [1456.4, 1456.4, 1424.7, 1394.4, 1337.5, 1260.3],
     chReg:  [1170.3, 1092.3, 993.0,  862.3,  780.2,  728.2],
     grape:  [6.25,  6.20,  6.15,  6.07,  6.00,  5.92],
-    cherry: [36.4,  36.2,  35.8,  35.4,  34.9,  34.5]
+    cherry: [36.4,  36.2,  35.8,  35.4,  34.9,  34.5],
+    cherryReliability: 0.35
   },
   neo_im: {
     name: 'ネオアイムジャグラーEX',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
     big:    [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
     reg:    [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
     chBig:  [1092.3, 1092.3, 1092.3, 1024.0, 1024.0, 993.0],
     chReg:  [1489.5, 1310.7, 1057.0, 993.0,  780.2,  780.2],
     grape:  [6.02,  6.02,  6.02,  6.02,  6.02,  5.78],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
+    cherryReliability: 0.35
   },
   funky2: {
     name: 'ファンキージャグラー2',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
     big:    [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
     reg:    [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
     chBig:  [1365.3, 1337.5, 1310.7, 1285.0, 1236.5, 1170.3],
     chReg:  [1456.4, 1365.3, 1213.6, 1092.3, 1024.0, 910.2],
     grape:  [5.94,  5.92,  5.88,  5.83,  5.76,  5.67],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
+    cherryReliability: 0.35
   },
   happy3: {
     name: 'ハッピージャグラーV Ⅲ',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
     big:    [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
     reg:    [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
     chBig:  [1456.4, 1424.7, 1365.3, 1310.7, 1236.5, 1170.3],
     chReg:  [1365.3, 1236.5, 1110.8, 993.0,  885.6,  819.2],
     grape:  [6.04,  6.01,  5.98,  5.84,  5.81,  5.79],
-    cherry: [57.5,  57.5,  57.5,  57.5,  57.5,  57.5]
+    cherry: [57.5,  57.5,  57.5,  57.5,  57.5,  57.5],
+    cherryReliability: 0.35
   },
   girls_ss: {
     name: 'ジャグラーガールズSS',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
     big:    [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
     reg:    [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
     chBig:  [1394.4, 1365.3, 1310.7, 1260.3, 1213.6, 1149.8],
     chReg:  [1260.3, 1170.3, 1057.0, 936.2,  885.6,  819.2],
     grape:  [5.98,  5.95,  5.92,  5.88,  5.83,  5.75],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
+    cherryReliability: 0.35
   },
   mr_jug: {
     name: 'ミスタージャグラー',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
     big:    [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
     reg:    [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
     chBig:  [1394.4, 1365.3, 1310.7, 1260.3, 1213.6, 1170.3],
     chReg:  [1236.5, 1170.3, 1092.3, 963.8,  840.2,  780.2],
     grape:  [6.29,  6.22,  6.15,  6.09,  6.02,  5.96],
-    cherry: [37.2,  37.2,  37.2,  37.2,  37.2,  37.2]
+    cherry: [37.2,  37.2,  37.2,  37.2,  37.2,  37.2],
+    cherryReliability: 0.35
   },
   ultra_miracle: {
     name: 'ウルトラミラクルジャグラー',
-    labels: { grape: 'ぶどう', cherry: 'チェリー' },
+    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
     big:    [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
     reg:    [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
     chBig:  [1365.3, 1310.7, 1285.0, 1213.6, 1149.8, 1057.0],
     chReg:  [1394.4, 1310.7, 1149.8, 1057.0, 963.8,  885.6],
     grape:  [5.93,  5.91,  5.88,  5.83,  5.77,  5.68],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6]
+    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
+    cherryReliability: 0.35
   },
   hanabi_bt: {
-    name: '新ハナビ（6号機）',
-    labels: { grape: '風鈴(A+B)', cherry: '氷(A+B)' },
-    big:    [277.7, 275.4, 273.1, 270.8, 264.3, 259.0],
-    reg:    [385.5, 368.2, 344.9, 327.7, 309.1, 287.4],
-    chBig:  [1365.3, 1337.5, 1310.7, 1285.0, 1236.5, 1191.6],
-    chReg:  [1170.3, 1110.8, 1040.3, 993.0,  936.2,  862.3],
-    grape:  [7.67,  7.45,  7.45,  7.37,  7.37,  7.19],
-    cherry: [49.8,  50.4,  50.4,  48.2,  48.2,  47.3]
+    name: '新ハナビ（4段階: 1・2・5・6）',
+    labels: { chBig: '🎯 特定重複 BIG', chReg: '🍒 チェリーB重複RB', grape: '🔔 風鈴(合算)', cherry: '🧊 氷(合算)', cherrySub: '取りこぼし注意' },
+    big:    [277.7, 275.4, null, null, 264.3, 259.0],
+    reg:    [385.5, 368.2, null, null, 309.1, 287.4],
+    chBig:  [1424.7, 1394.4, null, null, 1285.0, 1213.6],
+    chReg:  [2520.6, 2184.5, null, null, 1560.4, 1365.3],
+    grape:  [7.67,  7.35,  null, null, 7.61,  7.26],
+    cherry: [50.4,  47.6,  null, null, 50.1,  46.5],
+    cherryReliability: 0.50
   }
 };
 
 // ==========================================
-// 3. 要素別の設定判別重み付け定義（主軸 / 補助 / 参考）
-// ==========================================
-const FACTOR_WEIGHTS = {
-  reg:    { weight: 1.00, tier: 'core', tierLabel: '主軸', badgeClass: 'w-core' },
-  chReg:  { weight: 1.00, tier: 'core', tierLabel: '主軸', badgeClass: 'w-core' },
-  grape:  { weight: 1.00, tier: 'core', tierLabel: '主軸', badgeClass: 'w-core' },
-  big:    { weight: 0.65, tier: 'sub',  tierLabel: '補助', badgeClass: 'w-sub'  },
-  chBig:  { weight: 0.15, tier: 'ref',  tierLabel: '参考', badgeClass: 'w-ref'  },
-  cherry: { weight: 0.15, tier: 'ref',  tierLabel: '参考', badgeClass: 'w-ref'  }
-};
-
-// ==========================================
-// 4. アプリ状態・権限管理
+// 3. アプリ状態・自動セッション保護・権限管理
 // ==========================================
 let sbClient = null;
 let playMode = 'zero';
+let useOverlapEst = true;
 let isAdmin = false;
+let isRestoringSession = false;
 let counts = { big: 0, reg: 0, chBig: 0, chReg: 0, grape: 0, cherry: 0 };
+let savedSessionMeta = { logId: null, hallId: '', unitNo: 0, playDate: '' };
 let cachedUnitMap = {};
+
 let deviceUserId = localStorage.getItem('jug_user_id');
 if (!deviceUserId) {
   deviceUserId = 'usr_' + Math.random().toString(36).slice(2, 10);
@@ -751,6 +808,108 @@ function getGroupCode() {
 
 function getAdminSecret() {
   return (sessionStorage.getItem('jug_admin_secret') || '').trim();
+}
+
+function persistActiveSession() {
+  if (isRestoringSession) return;
+  const sessionObj = {
+    hallId: document.getElementById('playHall').value,
+    unitNo: document.getElementById('playUnitNo').value,
+    machineCode: document.getElementById('playMachine').value,
+    playMode,
+    useOverlapEst,
+    startG: document.getElementById('startG').value,
+    startBig: document.getElementById('startBig').value,
+    startReg: document.getElementById('startReg').value,
+    currentG: document.getElementById('currentG').value,
+    investYen: document.getElementById('investYen').value,
+    recoverCoins: document.getElementById('recoverCoins').value,
+    counts,
+    savedSessionMeta,
+    updatedAt: Date.now()
+  };
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+  } catch (e) {}
+}
+
+function restoreActiveSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (!s || typeof s !== 'object') return;
+    isRestoringSession = true;
+
+    if (s.hallId && GUNMA_HALLS.some(h => h.id === s.hallId)) {
+      document.getElementById('playHall').value = s.hallId;
+    }
+    if (s.unitNo !== undefined) document.getElementById('playUnitNo').value = s.unitNo;
+    if (s.machineCode && MACHINES[s.machineCode]) {
+      document.getElementById('playMachine').value = s.machineCode;
+    }
+    if (s.playMode === 'mid' || s.playMode === 'zero') {
+      playMode = s.playMode;
+      document.getElementById('btnModeZero').classList.toggle('active', playMode === 'zero');
+      document.getElementById('btnModeMid').classList.toggle('active', playMode === 'mid');
+      document.getElementById('midStartPanel').classList.toggle('show', playMode === 'mid');
+    }
+    if (typeof s.useOverlapEst === 'boolean') {
+      useOverlapEst = s.useOverlapEst;
+    }
+    document.getElementById('startG').value = s.startG || 0;
+    document.getElementById('startBig').value = s.startBig || 0;
+    document.getElementById('startReg').value = s.startReg || 0;
+    document.getElementById('currentG').value = s.currentG || 0;
+    document.getElementById('investYen').value = s.investYen || 0;
+    document.getElementById('recoverCoins').value = s.recoverCoins || 0;
+
+    if (s.counts && typeof s.counts === 'object') {
+      counts = {
+        big: Number(s.counts.big) || 0,
+        reg: Number(s.counts.reg) || 0,
+        chBig: Number(s.counts.chBig) || 0,
+        chReg: Number(s.counts.chReg) || 0,
+        grape: Number(s.counts.grape) || 0,
+        cherry: Number(s.counts.cherry) || 0
+      };
+    }
+    if (s.savedSessionMeta && typeof s.savedSessionMeta === 'object') {
+      savedSessionMeta = {
+        logId: s.savedSessionMeta.logId || null,
+        hallId: s.savedSessionMeta.hallId || '',
+        unitNo: Number(s.savedSessionMeta.unitNo) || 0,
+        playDate: s.savedSessionMeta.playDate || ''
+      };
+    }
+  } catch (e) {
+    console.warn('Session restore skipped:', e);
+  } finally {
+    isRestoringSession = false;
+  }
+}
+
+function updateSaveSyncStatusUI() {
+  const today = getJstTodayStr();
+  document.getElementById('jstDateDisp').textContent = `記録日(JST): ${today}`;
+  const hallId = document.getElementById('playHall').value;
+  const unitNo = parseInt(document.getElementById('playUnitNo').value, 10) || 0;
+  const stEl = document.getElementById('saveSyncState');
+  const btnEl = document.getElementById('btnSavePlay');
+
+  const isSameTarget =
+    savedSessionMeta.logId &&
+    savedSessionMeta.hallId === hallId &&
+    savedSessionMeta.unitNo === unitNo &&
+    savedSessionMeta.playDate === today;
+
+  if (isSameTarget) {
+    stEl.innerHTML = `<span style="color:var(--green);">● DB同期済 (#${savedSessionMeta.logId} 上書き更新モード)</span>`;
+    btnEl.textContent = '☁️ 実戦＆収支を上書き更新';
+  } else {
+    stEl.textContent = '状態: 未保存（新規レコードとして保存）';
+    btnEl.textContent = '☁️ 実戦＆収支をDB保存';
+  }
 }
 
 function applyAdminUIState() {
@@ -800,6 +959,16 @@ function setPlayMode(mode) {
   recalcAll();
 }
 
+function toggleOverlapMode() {
+  useOverlapEst = !useOverlapEst;
+  recalcAll();
+  showToast(useOverlapEst ? '🍒 重複分離判別をONにしました' : '合算ボーナスのみ判別に切り替えました');
+}
+
+function onMachineManualChange() {
+  recalcAll();
+}
+
 function initSelectors() {
   const hallSelectIds = ['playHall', 'pubHall', 'guideHallSelect', 'adminHallSelect'];
   hallSelectIds.forEach(id => {
@@ -820,7 +989,7 @@ function initSelectors() {
     localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY);
   }
 
-  document.getElementById('pubDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('pubDate').value = getJstTodayStr();
   document.getElementById('cfgUrl').value = localStorage.getItem('jug_sb_url') || DEFAULT_SB_URL;
   document.getElementById('cfgKey').value = localStorage.getItem('jug_sb_key') || '';
   document.getElementById('cfgGroup').value = getGroupCode();
@@ -847,7 +1016,7 @@ async function initSupabase() {
     });
     badge.textContent = `DB接続中 (${Object.keys(cachedUnitMap).length}台読込)`;
     badge.className = 'badge-db ok';
-    onHallOrUnitChange();
+    onHallOrUnitChange(true);
     renderHallGuide();
     loadPlayLogsList();
   } catch (e) {
@@ -870,9 +1039,9 @@ function saveDbConfig() {
 }
 
 // ==========================================
-// 5. 台番照合＆台番カルテ表示
+// 4. 台番照合＆台番カルテ表示
 // ==========================================
-async function onHallOrUnitChange() {
+async function onHallOrUnitChange(preserveManualMachineOnInit = false) {
   const hallId = document.getElementById('playHall').value;
   const hall = GUNMA_HALLS.find(h => h.id === hallId);
   if (hall) {
@@ -891,7 +1060,9 @@ async function onHallOrUnitChange() {
   const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
   let mapNoteHtml = '';
   if (mapped && MACHINES[mapped.machine_code]) {
-    document.getElementById('playMachine').value = mapped.machine_code;
+    if (!preserveManualMachineOnInit) {
+      document.getElementById('playMachine').value = mapped.machine_code;
+    }
     mapNoteHtml = `<div style="color:#93c5fd;font-weight:700;margin-bottom:4px;">✅ 公式マスタ一致: ${MACHINES[mapped.machine_code].name} ${mapped.area_note ? '(' + mapped.area_note + ')' : ''}</div>`;
   } else {
     mapNoteHtml = `<div style="color:var(--muted);margin-bottom:4px;">ℹ️ ${unitNo}番台は公式マスタ未登録（プルダウンで機種選択可）</div>`;
@@ -935,112 +1106,210 @@ async function onHallOrUnitChange() {
 }
 
 // ==========================================
-// 6. 重み付けベイズ設定推測エンジン（二重カウント解消＆主軸優先）
+// 5. 区間分離・排反ベイズ設定推測エンジン（4〜6段階設定対応・二重計上なし）
 // ==========================================
-function calcFactorProbs(games, count, specArr, weight = 1.0) {
-  if (!games || games <= 0) {
-    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], highScore: 50, ll: [0,0,0,0,0,0] };
-  }
-  const ll = [];
-  for (let s = 0; s < 6; s++) {
-    const p = 1 / specArr[s];
-    const raw = count * Math.log(p) + Math.max(0, games - count) * Math.log(1 - p);
-    ll.push(raw * weight);
-  }
-  const maxLL = Math.max(...ll);
-  const w = ll.map(v => Math.exp(v - maxLL));
-  const sumW = w.reduce((a, b) => a + b, 0);
-  const probs = w.map(v => (v / sumW) * 100);
-
-  // 高設定(設定5・6)支持度を0〜100%で算出（中立時=33.3%を50点基準に正規化）
-  const rawHigh = probs[4] + probs[5];
-  let highScore = 50;
-  if (rawHigh >= 33.33) {
-    highScore = 50 + ((rawHigh - 33.33) / 66.67) * 50;
-  } else {
-    highScore = (rawHigh / 33.33) * 50;
-  }
-  return { probs, highScore: Math.max(0, Math.min(100, Math.round(highScore))), ll };
+function isUniformSpec(specArr, activeIndices) {
+  const vals = activeIndices.map(i => specArr[i]).filter(v => v !== null && v > 0);
+  if (vals.length <= 1) return true;
+  return (Math.max(...vals) - Math.min(...vals)) < 1e-6;
 }
 
-function calcBayesianSetting(machineCode, totalTableG, totalTableBig, totalTableReg, myG, myGrape, myCherry, myChBig = 0, myChReg = 0) {
+function calcBinomLL(games, count, probArr, activeIndices, reliability = 1.0) {
+  const ll = [0, 0, 0, 0, 0, 0];
+  if (!games || games <= 0) return ll;
+  const k = Math.max(0, count);
+  const rem = Math.max(0, games - k);
+  activeIndices.forEach(s => {
+    const p = Math.min(0.999999, Math.max(1e-7, probArr[s]));
+    ll[s] = (k * Math.log(p) + rem * Math.log(1 - p)) * reliability;
+  });
+  return ll;
+}
+
+function llToHighSupportScore(ll, activeIndices) {
+  const activeVals = activeIndices.map(s => ll[s]);
+  const maxLL = Math.max(...activeVals);
+  const probs = [0, 0, 0, 0, 0, 0];
+  let sumW = 0;
+  activeIndices.forEach(s => {
+    const w = Math.exp(ll[s] - maxLL);
+    probs[s] = w;
+    sumW += w;
+  });
+  activeIndices.forEach(s => { probs[s] = (probs[s] / sumW) * 100; });
+
+  // 有効設定における設定5・6の事前比率（6段階なら33.33%、1・2・5・6の4段階なら50.0%）を中立50%に正規化
+  const highIndices = activeIndices.filter(s => s >= 4);
+  if (highIndices.length === 0 || highIndices.length === activeIndices.length) return 50;
+  const priorHigh = (highIndices.length / activeIndices.length) * 100;
+  const rawHigh = highIndices.reduce((acc, s) => acc + probs[s], 0);
+
+  let score = 50;
+  if (rawHigh >= priorHigh) {
+    score = 50 + ((rawHigh - priorHigh) / (100 - priorHigh)) * 50;
+  } else {
+    score = (rawHigh / priorHigh) * 50;
+  }
+  return Math.max(0, Math.min(100, Math.round(score)));
+}
+
+/**
+ * 汎用ベイズ設定推測
+ * - 前任者区間(preG): 内訳不明のため合算BIG / 合算REG確率で評価
+ * - 個人区間(myG):
+ *     separateOverlap = true のとき「非重複BIG」「重複BIG」「非重複REG」「重複REG」に完全分離（二重カウントゼロ）
+ *     separateOverlap = false のとき個人区間も合算BIG / 合算REG確率で評価
+ */
+function calcBayesianSetting(
+  machineCode,
+  totalTableG,
+  totalTableBig,
+  totalTableReg,
+  myG,
+  myGrape,
+  myCherry,
+  myChBig = 0,
+  myChReg = 0,
+  myBig = null,
+  myReg = null,
+  separateOverlap = false
+) {
   const m = MACHINES[machineCode] || MACHINES.my5;
-  if (totalTableG <= 0 && myG <= 0) {
-    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2, factorStats: {} };
+  const activeIndices = [];
+  for (let s = 0; s < 6; s++) {
+    if (m.big[s] !== null && m.reg[s] !== null) activeIndices.push(s);
+  }
+  const highIndices = activeIndices.filter(s => s >= 4);
+  const priorHighProb = Number(((highIndices.length / activeIndices.length) * 100).toFixed(1));
+
+  const effTableG = Math.max(totalTableG || 0, myG || 0);
+  if (effTableG <= 0) {
+    const initProbs = [0, 0, 0, 0, 0, 0];
+    activeIndices.forEach(s => { initProbs[s] = 100 / activeIndices.length; });
+    return { probs: initProbs, best: activeIndices[0] + 1, highProb: priorHighProb, factorStats: {}, activeIndices };
   }
 
-  const bonusG = Math.max(totalTableG, myG);
+  // 区間の切り分け
+  const effMyG = Math.max(0, Math.min(effTableG, myG || 0));
+  const preG = Math.max(0, effTableG - effMyG);
 
-  // 1. 台累計BIG・REG（主軸/補助）
-  const resBig = bonusG > 0
-    ? calcFactorProbs(bonusG, totalTableBig, m.big, FACTOR_WEIGHTS.big.weight)
-    : { ll: [0,0,0,0,0,0], highScore: 50 };
+  const actualMyBig = (myBig !== null && effMyG > 0) ? myBig : 0;
+  const actualMyReg = (myReg !== null && effMyG > 0) ? myReg : 0;
+  const preBig = (myBig !== null && effMyG > 0) ? Math.max(0, totalTableBig - actualMyBig) : totalTableBig;
+  const preReg = (myReg !== null && effMyG > 0) ? Math.max(0, totalTableReg - actualMyReg) : totalTableReg;
 
-  const resReg = bonusG > 0
-    ? calcFactorProbs(bonusG, totalTableReg, m.reg, FACTOR_WEIGHTS.reg.weight)
-    : { ll: [0,0,0,0,0,0], highScore: 50 };
+  // 各設定の確率配列（1/分母）を構築
+  const pCombBig = [0,0,0,0,0,0];
+  const pCombReg = [0,0,0,0,0,0];
+  const pChBig   = [0,0,0,0,0,0];
+  const pChReg   = [0,0,0,0,0,0];
+  const pSoloBig = [0,0,0,0,0,0];
+  const pSoloReg = [0,0,0,0,0,0];
+  const pGrape   = [0,0,0,0,0,0];
+  const pCherry  = [0,0,0,0,0,0];
 
-  // 2. 個人小役・チェリー重複（実測された要素のみ重み付きで加算）
-  const hasPersonalBonusInput = myG > 0 && (counts.big > 0 || counts.reg > 0 || myChBig > 0 || myChReg > 0);
-  const resChReg = hasPersonalBonusInput
-    ? calcFactorProbs(myG, myChReg, m.chReg, FACTOR_WEIGHTS.chReg.weight)
-    : { ll: [0,0,0,0,0,0], highScore: 50 };
+  activeIndices.forEach(s => {
+    pCombBig[s] = 1 / m.big[s];
+    pCombReg[s] = 1 / m.reg[s];
+    pChBig[s]   = 1 / m.chBig[s];
+    pChReg[s]   = 1 / m.chReg[s];
+    // 非チェリー重複ボーナス確率 = 合算確率 - チェリー重複確率（恒等的に pSolo + pCh = pComb）
+    pSoloBig[s] = Math.max(1e-7, pCombBig[s] - pChBig[s]);
+    pSoloReg[s] = Math.max(1e-7, pCombReg[s] - pChReg[s]);
+    pGrape[s]   = 1 / m.grape[s];
+    pCherry[s]  = 1 / m.cherry[s];
+  });
 
-  const resChBig = hasPersonalBonusInput
-    ? calcFactorProbs(myG, myChBig, m.chBig, FACTOR_WEIGHTS.chBig.weight)
-    : { ll: [0,0,0,0,0,0], highScore: 50 };
+  let llRegBase = [0,0,0,0,0,0];
+  let llBigBase = [0,0,0,0,0,0];
+  let llChReg   = [0,0,0,0,0,0];
+  let llChBig   = [0,0,0,0,0,0];
 
-  const resGrape = (myG > 0 && myGrape > 0)
-    ? calcFactorProbs(myG, myGrape, m.grape, FACTOR_WEIGHTS.grape.weight)
-    : { ll: [0,0,0,0,0,0], highScore: 50 };
+  if (effMyG > 0 && myBig !== null && myReg !== null && separateOverlap) {
+    // 前任者区間（合算）＋ 個人区間（非重複と重複に完全分離）
+    const llPreB = calcBinomLL(preG, preBig, pCombBig, activeIndices);
+    const llPreR = calcBinomLL(preG, preReg, pCombReg, activeIndices);
 
-  const resCherry = (myG > 0 && myCherry > 0)
-    ? calcFactorProbs(myG, myCherry, m.cherry, FACTOR_WEIGHTS.cherry.weight)
-    : { ll: [0,0,0,0,0,0], highScore: 50 };
+    const soloB = Math.max(0, actualMyBig - myChBig);
+    const soloR = Math.max(0, actualMyReg - myChReg);
+    const llMySoloB = calcBinomLL(effMyG, soloB, pSoloBig, activeIndices);
+    const llMySoloR = calcBinomLL(effMyG, soloR, pSoloReg, activeIndices);
 
-  const allRes = {
-    reg: resReg,
-    chReg: resChReg,
-    grape: resGrape,
-    big: resBig,
-    chBig: resChBig,
-    cherry: resCherry
+    llChBig = calcBinomLL(effMyG, myChBig, pChBig, activeIndices);
+    llChReg = calcBinomLL(effMyG, myChReg, pChReg, activeIndices);
+
+    activeIndices.forEach(s => {
+      llBigBase[s] = llPreB[s] + llMySoloB[s];
+      llRegBase[s] = llPreR[s] + llMySoloR[s];
+    });
+  } else {
+    // 過去カルテ一括計算時、または重複分離OFF時は台全体を合算BIG・合算REGで純粋評価
+    llBigBase = calcBinomLL(effTableG, totalTableBig, pCombBig, activeIndices);
+    llRegBase = calcBinomLL(effTableG, totalTableReg, pCombReg, activeIndices);
+  }
+
+  // 小役（カウントされている場合のみ評価）
+  const llGrape = (effMyG > 0 && myGrape > 0)
+    ? calcBinomLL(effMyG, myGrape, pGrape, activeIndices, 1.0)
+    : [0,0,0,0,0,0];
+
+  const cherryUniform = isUniformSpec(m.cherry, activeIndices);
+  const llCherry = (effMyG > 0 && myCherry > 0 && !cherryUniform)
+    ? calcBinomLL(effMyG, myCherry, pCherry, activeIndices, m.cherryReliability || 0.35)
+    : [0,0,0,0,0,0];
+
+  const allLL = {
+    reg: llRegBase,
+    chReg: llChReg,
+    grape: llGrape,
+    big: llBigBase,
+    chBig: llChBig,
+    cherry: llCherry
   };
 
-  // 全要素の重み付き対数尤度を合算
   const totalLL = [0, 0, 0, 0, 0, 0];
-  for (let s = 0; s < 6; s++) {
-    Object.values(allRes).forEach(r => { totalLL[s] += r.ll[s]; });
-  }
+  activeIndices.forEach(s => {
+    Object.values(allLL).forEach(arr => { totalLL[s] += arr[s]; });
+  });
 
-  const maxLL = Math.max(...totalLL);
-  const weights = totalLL.map(ll => Math.exp(ll - maxLL));
-  const sumW = weights.reduce((a, b) => a + b, 0);
-  const probs = weights.map(w => (w / sumW) * 100);
+  const maxTotalLL = Math.max(...activeIndices.map(s => totalLL[s]));
+  const probs = [0, 0, 0, 0, 0, 0];
+  let sumW = 0;
+  activeIndices.forEach(s => {
+    const w = Math.exp(totalLL[s] - maxTotalLL);
+    probs[s] = w;
+    sumW += w;
+  });
+  activeIndices.forEach(s => { probs[s] = (probs[s] / sumW) * 100; });
 
-  // 各要素の重み付き尤度レンジ幅（情報寄与量）から影響度%を算出
+  // 各要素が有効設定間で生み出した対数尤度レンジ幅から情報寄与度（影響度%）を算出
   let totalSpread = 0;
   const spreads = {};
-  Object.entries(allRes).forEach(([k, r]) => {
-    const sp = Math.max(...r.ll) - Math.min(...r.ll);
+  Object.entries(allLL).forEach(([k, arr]) => {
+    const vals = activeIndices.map(s => arr[s]);
+    const sp = Math.max(...vals) - Math.min(...vals);
     spreads[k] = sp;
     totalSpread += sp;
   });
 
   const factorStats = {};
-  Object.entries(allRes).forEach(([k, r]) => {
+  Object.entries(allLL).forEach(([k, arr]) => {
     factorStats[k] = {
-      highScore: r.highScore,
-      impactPct: totalSpread > 0 ? Math.round((spreads[k] / totalSpread) * 100) : 0
+      highScore: llToHighSupportScore(arr, activeIndices),
+      impactPct: totalSpread > 1e-6 ? Math.round((spreads[k] / totalSpread) * 100) : 0
     };
   });
 
-  let bestIdx = 0;
-  probs.forEach((p, idx) => { if (p > probs[bestIdx]) bestIdx = idx; });
-  const highProb = Number((probs[4] + probs[5]).toFixed(1));
-  return { probs, best: bestIdx + 1, highProb, factorStats };
+  let bestS = activeIndices[0];
+  activeIndices.forEach(s => { if (probs[s] > probs[bestS]) bestS = s; });
+  const highProb = Number(highIndices.reduce((acc, s) => acc + probs[s], 0).toFixed(1));
+
+  return { probs, best: bestS + 1, highProb, factorStats, activeIndices, cherryUniform };
 }
 
+// ==========================================
+// 6. カウンター操作 ＆ 画面再計算
+// ==========================================
 function addCount(key, delta) {
   counts[key] = Math.max(0, (counts[key] || 0) + delta);
   if (key === 'big' && counts.big < counts.chBig) counts.chBig = counts.big;
@@ -1064,8 +1333,9 @@ function addCherryBonus(key, delta) {
 }
 
 function resetCounter() {
-  if (!confirm('現在のカウントと回転数をリセットしますか？')) return;
+  if (!confirm('カウント・回転数・収支をリセットして次の台（新規記録モード）へ切り替えますか？')) return;
   counts = { big: 0, reg: 0, chBig: 0, chReg: 0, grape: 0, cherry: 0 };
+  savedSessionMeta = { logId: null, hallId: '', unitNo: 0, playDate: '' };
   document.getElementById('startG').value = 0;
   document.getElementById('startBig').value = 0;
   document.getElementById('startReg').value = 0;
@@ -1073,9 +1343,29 @@ function resetCounter() {
   document.getElementById('investYen').value = 0;
   document.getElementById('recoverCoins').value = 0;
   recalcAll();
+  showToast('🔄 リセットしました（新規台モード）');
+}
+
+function updateMachineButtonLabels(machineCode) {
+  const m = MACHINES[machineCode] || MACHINES.my5;
+  const lb = m.labels || {};
+  document.getElementById('lblChBig').textContent = lb.chBig || '🍒 重複 BIG';
+  document.getElementById('lblChReg').textContent = lb.chReg || '🍒 重複 REG';
+  document.getElementById('lblGrape').textContent = lb.grape || '🍇 ぶどう';
+  document.getElementById('lblCherry').textContent = lb.cherry || '🍒 非重複チェリー';
+  document.getElementById('subCherry').textContent = lb.cherrySub || '非ペカ時のみタップ';
+
+  const tgl = document.getElementById('btnOverlapToggle');
+  tgl.textContent = useOverlapEst ? '🍒 重複分離判別: ON' : '🍒 重複分離判別: OFF(合算)';
+  tgl.classList.toggle('on', useOverlapEst);
+  document.getElementById('cardChBig').classList.toggle('disabled-look', !useOverlapEst);
+  document.getElementById('cardChReg').classList.toggle('disabled-look', !useOverlapEst);
 }
 
 function recalcAll() {
+  const machineCode = document.getElementById('playMachine').value || 'my5';
+  updateMachineButtonLabels(machineCode);
+
   const startG = playMode === 'mid' ? (parseInt(document.getElementById('startG').value, 10) || 0) : 0;
   const startBig = playMode === 'mid' ? (parseInt(document.getElementById('startBig').value, 10) || 0) : 0;
   const startReg = playMode === 'mid' ? (parseInt(document.getElementById('startReg').value, 10) || 0) : 0;
@@ -1107,8 +1397,8 @@ function recalcAll() {
 
   const soloBig = Math.max(0, counts.big - counts.chBig);
   const soloReg = Math.max(0, counts.reg - counts.chReg);
-  document.getElementById('totalBigSub').textContent = `台累計: ${tableTotalBig}回 (単独${soloBig})`;
-  document.getElementById('totalRegSub').textContent = `台累計: ${tableTotalReg}回 (単独${soloReg})`;
+  document.getElementById('totalBigSub').textContent = `台累計: ${tableTotalBig}回 (個人非重複${soloBig})`;
+  document.getElementById('totalRegSub').textContent = `台累計: ${tableTotalReg}回 (個人非重複${soloReg})`;
 
   document.getElementById('probBig').textContent = counts.big > 0 && myG > 0 ? `個人 1/${(myG / counts.big).toFixed(1)}` : '個人 1/---';
   document.getElementById('probReg').textContent = counts.reg > 0 && myG > 0 ? `個人 1/${(myG / counts.reg).toFixed(1)}` : '個人 1/---';
@@ -1122,102 +1412,188 @@ function recalcAll() {
     ? `台合算 1/${(tableTotalG / totalTableBonus).toFixed(1)}`
     : '台合算 1/---';
 
-  const machineCode = document.getElementById('playMachine').value;
-  const est = calcBayesianSetting(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, counts.grape, counts.cherry, counts.chBig, counts.chReg);
+  const est = calcBayesianSetting(
+    machineCode,
+    tableTotalG,
+    tableTotalBig,
+    tableTotalReg,
+    myG,
+    counts.grape,
+    counts.cherry,
+    counts.chBig,
+    counts.chReg,
+    counts.big,
+    counts.reg,
+    useOverlapEst
+  );
   window._lastEst = est;
 
-  const barsHtml = est.probs.map((p, idx) => `
-    <div class="est-row">
-      <div class="est-s">設定${idx + 1}</div>
-      <div class="est-bar-bg"><div class="est-bar-fill ${idx >= 4 ? 'high' : ''}" style="width:${p.toFixed(1)}%"></div></div>
-      <div class="est-pct">${p.toFixed(1)}%</div>
-    </div>
-  `).join('');
+  // 有効設定のみバーを表示（4段階設定機で存在しない設定3・4は出さない）
+  const barsHtml = est.activeIndices.map(idx => {
+    const p = est.probs[idx];
+    return `
+      <div class="est-row">
+        <div class="est-s">設定${idx + 1}</div>
+        <div class="est-bar-bg"><div class="est-bar-fill ${idx >= 4 ? 'high' : ''}" style="width:${p.toFixed(1)}%"></div></div>
+        <div class="est-pct">${p.toFixed(1)}%</div>
+      </div>
+    `;
+  }).join('');
   document.getElementById('settingBars').innerHTML = barsHtml;
 
-  renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, est);
+  renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, soloBig, soloReg, est);
+  updateSaveSyncStatusUI();
+  persistActiveSession();
 }
 
 // ==========================================
-// 6-B. 設定推測詳細タブの描画（統計的高設定支持度＆重み表示）
+// 6-B. 設定推測詳細タブの描画
 // ==========================================
-function getNearestSettingLabel(actualDenom, specArr) {
+function getNearestSettingLabel(actualDenom, specArr, activeIndices) {
   if (!actualDenom || actualDenom <= 0) return '未計測';
   const rAct = 1 / actualDenom;
-  let bestS = 1;
+  let bestS = activeIndices[0] + 1;
   let minDiff = Infinity;
-  specArr.forEach((d, idx) => {
+  activeIndices.forEach(idx => {
+    const d = specArr[idx];
+    if (!d) return;
     const diff = Math.abs((1 / d) - rAct);
     if (diff < minDiff) { minDiff = diff; bestS = idx + 1; }
   });
-  if (actualDenom <= specArr[5]) return '設定6以上';
-  if (actualDenom >= specArr[0]) return '設定1以下';
+  const minSpec = specArr[activeIndices[activeIndices.length - 1]];
+  const maxSpec = specArr[activeIndices[0]];
+  if (minSpec && actualDenom <= minSpec) return '設定6域以上';
+  if (maxSpec && actualDenom >= maxSpec) return '設定1域以下';
   return `設定${bestS}近似`;
 }
 
-function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, est) {
+function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, soloBig, soloReg, est) {
   const m = MACHINES[machineCode] || MACHINES.my5;
+  const lb = m.labels || {};
   document.getElementById('detailMachineBadge').textContent = m.name;
 
   const bonusG = Math.max(tableTotalG, myG);
+  const midIdx = est.activeIndices[Math.floor(est.activeIndices.length / 2)];
+  const minIdx = est.activeIndices[0];
+  const maxIdx = est.activeIndices[est.activeIndices.length - 1];
+
   const items = [
-    { key: 'reg',    title: 'REG確率（台累計）', games: bonusG, count: tableTotalReg, spec: m.reg, digits: 1 },
-    { key: 'chReg',  title: '🍒 チェリー重複 REG（個人）', games: myG, count: counts.chReg, spec: m.chReg, digits: 1 },
-    { key: 'grape',  title: `🍇 ${m.labels ? m.labels.grape : 'ぶどう'}確率（個人）`, games: myG, count: counts.grape, spec: m.grape, digits: 2 },
-    { key: 'big',    title: 'BIG確率（台累計）', games: bonusG, count: tableTotalBig, spec: m.big, digits: 1 },
-    { key: 'chBig',  title: '🍒 チェリー重複 BIG（個人）', games: myG, count: counts.chBig, spec: m.chBig, digits: 1 },
-    { key: 'cherry', title: `🍒 ${m.labels ? m.labels.cherry : 'チェリー'}確率（個人）`, games: myG, count: counts.cherry, spec: m.cherry, digits: 1 }
+    {
+      key: 'reg',
+      tier: 'core', tierLabel: '主軸', badgeClass: 'w-core',
+      title: useOverlapEst && myG > 0 ? 'REG（前任合算＋個人非重複REG）' : 'REG確率（台累計合算）',
+      games: bonusG, count: tableTotalReg, spec: m.reg, digits: 1,
+      extraNote: (useOverlapEst && myG > 0) ? ` [個人非重複:${soloReg}]` : ''
+    },
+    {
+      key: 'chReg',
+      tier: 'core', tierLabel: '主軸', badgeClass: 'w-core',
+      title: `${lb.chReg || '🍒 重複 REG'}（個人区間）`,
+      games: useOverlapEst ? myG : 0, count: counts.chReg, spec: m.chReg, digits: 1,
+      disabledMsg: !useOverlapEst ? '重複分離OFF中' : null
+    },
+    {
+      key: 'grape',
+      tier: 'core', tierLabel: '主軸', badgeClass: 'w-core',
+      title: `${lb.grape || '🍇 ぶどう'}確率（個人区間）`,
+      games: myG, count: counts.grape, spec: m.grape, digits: 2
+    },
+    {
+      key: 'big',
+      tier: 'sub', tierLabel: '補助', badgeClass: 'w-sub',
+      title: useOverlapEst && myG > 0 ? 'BIG（前任合算＋個人非重複BIG）' : 'BIG確率（台累計合算）',
+      games: bonusG, count: tableTotalBig, spec: m.big, digits: 1,
+      extraNote: (useOverlapEst && myG > 0) ? ` [個人非重複:${soloBig}]` : ''
+    },
+    {
+      key: 'chBig',
+      tier: 'ref', tierLabel: '微差', badgeClass: 'w-ref',
+      title: `${lb.chBig || '🍒 重複 BIG'}（個人区間）`,
+      games: useOverlapEst ? myG : 0, count: counts.chBig, spec: m.chBig, digits: 1,
+      disabledMsg: !useOverlapEst ? '重複分離OFF中' : null
+    },
+    {
+      key: 'cherry',
+      tier: 'ref', tierLabel: '参考', badgeClass: 'w-ref',
+      title: `${lb.cherry || '🍒 非重複チェリー'}（個人区間）`,
+      games: myG, count: counts.cherry, spec: m.cherry, digits: 1,
+      isUniform: est.cherryUniform
+    }
   ];
 
   const sumBox = document.getElementById('detailSummaryBox');
   if (bonusG <= 0 && myG <= 0) {
-    sumBox.innerHTML = '「🎰 実戦」タブで回転数とカウントを入力すると、各要素の統計的高設定支持度と影響度がここに表示されます。';
+    sumBox.innerHTML = '「🎰 実戦」タブで回転数とカウントを入力すると、各要素の統計的高設定支持度と情報寄与度（影響度%）が表示されます。';
   } else {
     sumBox.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span>最有力推測: <b style="color:var(--blue);font-size:14px;">設定${est.best}</b> (${est.probs[est.best - 1].toFixed(1)}%)</span>
         <span>設定5・6期待度: <b style="color:${est.highProb >= 50 ? 'var(--accent)' : 'var(--text)'};font-size:14px;">${est.highProb}%</b></span>
       </div>
-      <div style="color:var(--muted);font-size:11px;margin-top:3px;">台総回転: ${tableTotalG}G ／ 個人回転: ${myG}G（バー50%＝設定差中立）</div>
+      <div style="color:var(--muted);font-size:11px;margin-top:3px;">台総回転: ${tableTotalG}G ／ 個人回転: ${myG}G（バー50%＝事前中立）</div>
     `;
   }
 
   const container = document.getElementById('factorBarsContainer');
   container.innerHTML = items.map(it => {
-    const fw = FACTOR_WEIGHTS[it.key];
     const st = (est.factorStats && est.factorStats[it.key]) || { highScore: 50, impactPct: 0 };
     const actualDenom = (it.games > 0 && it.count > 0) ? (it.games / it.count) : 0;
-    const actualStr = actualDenom > 0
-      ? `1/${actualDenom.toFixed(it.digits)} (${it.count}回 / ${it.games}G)`
-      : (it.games > 0 ? `0回 / ${it.games}G` : '未入力');
 
-    const nearest = getNearestSettingLabel(actualDenom, it.spec);
+    let actualStr = '未入力';
+    if (it.disabledMsg) {
+      actualStr = it.disabledMsg;
+    } else if (actualDenom > 0) {
+      actualStr = `1/${actualDenom.toFixed(it.digits)} (${it.count}回/${it.games}G)${it.extraNote || ''}`;
+    } else if (it.games > 0) {
+      actualStr = `0回 / ${it.games}G${it.extraNote || ''}`;
+    }
+
+    if (it.isUniform) {
+      return `
+        <div class="factor-card ref-factor">
+          <div class="factor-head">
+            <div class="factor-name"><span class="weight-tag w-ref">共通</span>${it.title}</div>
+            <span class="impact-badge">影響度: 0%</span>
+          </div>
+          <div class="factor-prob-row">
+            <span>実測: <b>${actualStr}</b></span>
+            <span class="pill">全設定共通 (1/${it.spec[minIdx]}・判別対象外)</span>
+          </div>
+          <div class="prox-bar-wrap">
+            <div class="prox-bar-fill neutral" style="width:50%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    const nearest = it.disabledMsg ? '合算側で評価' : getNearestSettingLabel(actualDenom, it.spec, est.activeIndices);
     const isHigh = st.highScore >= 70;
 
     return `
-      <div class="factor-card ${fw.tier === 'core' ? 'core' : fw.tier === 'sub' ? 'sub-factor' : 'ref-factor'}">
+      <div class="factor-card ${it.tier === 'core' ? 'core' : it.tier === 'sub' ? 'sub-factor' : 'ref-factor'}">
         <div class="factor-head">
           <div class="factor-name">
-            <span class="weight-tag ${fw.badgeClass}">${fw.tierLabel}</span>${it.title}
+            <span class="weight-tag ${it.badgeClass}">${it.tierLabel}</span>${it.title}
           </div>
           <span class="impact-badge ${st.impactPct >= 25 ? 'strong' : ''}">影響度: ${st.impactPct}%</span>
         </div>
         <div class="factor-prob-row">
           <span>実測: <b>${actualStr}</b></span>
-          <span class="pill ${isHigh ? 'high' : ''}">${nearest} (高設定支持 ${st.highScore}%)</span>
+          <span class="pill ${isHigh ? 'high' : ''}">${nearest} (支持度 ${st.highScore}%)</span>
         </div>
         <div class="prox-bar-wrap">
-          <div class="prox-bar-fill" style="width:${st.highScore}%"></div>
+          <div class="prox-bar-fill ${it.disabledMsg ? 'neutral' : ''}" style="width:${st.highScore}%"></div>
         </div>
         <div class="prox-scale">
-          <span>低設定寄り (1/${it.spec[0]})</span>
-          <span>中立 (1/${it.spec[2]})</span>
-          <span>高設定寄り (1/${it.spec[5]})</span>
+          <span>設定${minIdx + 1} (1/${it.spec[minIdx]})</span>
+          <span>設定${midIdx + 1} (1/${it.spec[midIdx]})</span>
+          <span>設定${maxIdx + 1} (1/${it.spec[maxIdx]})</span>
         </div>
       </div>
     `;
   }).join('');
 
+  const fmtCell = (v, roundInt = false) => (v === null || v === undefined) ? '<td style="color:var(--muted);">—</td>' : `<td>1/${roundInt ? Math.round(v) : v}</td>`;
   const specTbl = document.getElementById('machineSpecTable');
   specTbl.innerHTML = `
     <thead>
@@ -1227,18 +1603,18 @@ function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTo
       </tr>
     </thead>
     <tbody>
-      <tr><td style="text-align:left;">BIG</td>${m.big.map(v => `<td>1/${v}</td>`).join('')}</tr>
-      <tr><td style="text-align:left;">REG</td>${m.reg.map(v => `<td>1/${v}</td>`).join('')}</tr>
-      <tr><td style="text-align:left;">重複REG</td>${m.chReg.map(v => `<td>1/${Math.round(v)}</td>`).join('')}</tr>
-      <tr><td style="text-align:left;">重複BIG</td>${m.chBig.map(v => `<td>1/${Math.round(v)}</td>`).join('')}</tr>
-      <tr><td style="text-align:left;">${m.labels ? m.labels.grape : 'ぶどう'}</td>${m.grape.map(v => `<td>1/${v}</td>`).join('')}</tr>
-      <tr><td style="text-align:left;">${m.labels ? m.labels.cherry : 'チェリー'}</td>${m.cherry.map(v => `<td>1/${v}</td>`).join('')}</tr>
+      <tr><td style="text-align:left;">BIG(合算)</td>${m.big.map(v => fmtCell(v)).join('')}</tr>
+      <tr><td style="text-align:left;">REG(合算)</td>${m.reg.map(v => fmtCell(v)).join('')}</tr>
+      <tr><td style="text-align:left;">重複REG</td>${m.chReg.map(v => fmtCell(v, true)).join('')}</tr>
+      <tr><td style="text-align:left;">重複BIG</td>${m.chBig.map(v => fmtCell(v, true)).join('')}</tr>
+      <tr><td style="text-align:left;">${(lb.grape || 'ぶどう').replace(/^[^\s]+\s/, '')}</td>${m.grape.map(v => fmtCell(v)).join('')}</tr>
+      <tr><td style="text-align:left;">${(lb.cherry || '非重複チェリー').replace(/^[^\s]+\s/, '')}</td>${m.cherry.map(v => fmtCell(v)).join('')}</tr>
     </tbody>
   `;
 }
 
 // ==========================================
-// 7. 実戦保存 ＆ 店舗情報
+// 7. 実戦保存（同一セッション上書き更新対応）＆ 店舗情報
 // ==========================================
 async function savePlayLog() {
   if (!sbClient) return alert('先に「収支/設定」タブからSupabase接続設定を保存してください。');
@@ -1253,6 +1629,7 @@ async function savePlayLog() {
   const recover = parseInt(document.getElementById('recoverCoins').value, 10) || 0;
   const profit = Math.floor((recover / hall.rate) * 100) - invest;
   const est = window._lastEst || { best: 1, highProb: 0 };
+  const todayJst = getJstTodayStr();
 
   const modeNote = playMode === 'mid' ? `途中(${startG}G〜)` : '朝イチ0G〜';
   const chNote = (counts.chBig > 0 || counts.chReg > 0) ? ` 重複B${counts.chBig}/R${counts.chReg}` : '';
@@ -1260,7 +1637,7 @@ async function savePlayLog() {
   const payload = {
     group_code: getGroupCode(),
     user_id: deviceUserId,
-    play_date: new Date().toISOString().slice(0, 10),
+    play_date: todayJst,
     hall_id: hallId,
     unit_no: unitNo,
     machine_code: machineCode,
@@ -1277,9 +1654,49 @@ async function savePlayLog() {
     memo: modeNote + chNote
   };
 
-  const { error } = await sbClient.from('play_logs').insert(payload);
-  if (error) return alert('保存エラー: ' + error.message);
-  showToast('☁️ 実戦データと収支を保存しました！');
+  const canOverwrite =
+    savedSessionMeta.logId &&
+    savedSessionMeta.hallId === hallId &&
+    savedSessionMeta.unitNo === unitNo &&
+    savedSessionMeta.playDate === todayJst;
+
+  if (canOverwrite) {
+    const { data, error } = await sbClient
+      .from('play_logs')
+      .update(payload)
+      .eq('id', savedSessionMeta.logId)
+      .select('id');
+
+    if (error) return alert('上書き保存エラー: ' + error.message);
+    if (data && data.length > 0) {
+      showToast('☁️ 実戦データを最新状態に上書き更新しました！');
+      updateSaveSyncStatusUI();
+      persistActiveSession();
+      loadPlayLogsList();
+      return;
+    }
+  }
+
+  // 初回保存、または別台・別日に変わった場合は新規INSERT
+  const { data: insData, error: insErr } = await sbClient
+    .from('play_logs')
+    .insert(payload)
+    .select('id')
+    .single();
+
+  if (insErr) return alert('保存エラー: ' + insErr.message);
+
+  if (insData && insData.id) {
+    savedSessionMeta = {
+      logId: insData.id,
+      hallId: hallId,
+      unitNo: unitNo,
+      playDate: todayJst
+    };
+  }
+  updateSaveSyncStatusUI();
+  persistActiveSession();
+  showToast('☁️ 新規実戦データと収支をDB保存しました！');
   loadPlayLogsList();
 }
 
@@ -1425,12 +1842,12 @@ async function loadPlayLogsList() {
   listEl.innerHTML = data.map(d => {
     const h = GUNMA_HALLS.find(x => x.id === d.hall_id);
     const m = MACHINES[d.machine_code];
-    const gProb = d.grape_count > 0 ? `1/${(d.my_games / d.grape_count).toFixed(2)}` : '-';
+    const gProb = d.grape_count > 0 && d.my_games > 0 ? `1/${(d.my_games / d.grape_count).toFixed(2)}` : '-';
     return `
       <div class="karte-row" style="align-items:center;">
         <div>
           <div><b>${d.play_date}</b> ${h ? h.name : d.hall_id} <b>${d.unit_no}番</b> <span style="font-size:10px;color:var(--muted);">(${d.memo || ''})</span></div>
-          <div style="color:var(--muted);">${m ? m.name : d.machine_code} | 個人${d.my_games}G B${d.big_count} R${d.reg_count} ぶどう${gProb}</div>
+          <div style="color:var(--muted);">${m ? m.name : d.machine_code} | 個人${d.my_games}G B${d.big_count} R${d.reg_count} 小役${gProb}</div>
         </div>
         <div style="text-align:right;">
           <div class="pill ${d.profit_yen >= 0 ? 'plus' : 'minus'}">${d.profit_yen >= 0 ? '+' : ''}${(d.profit_yen || 0).toLocaleString()}円</div>
@@ -1466,7 +1883,7 @@ async function saveSinglePublicLog() {
   const reg = parseInt(document.getElementById('pubReg').value, 10) || 0;
 
   if (!unitNo || !playDate) return alert('台番号と日付を入力してください。');
-  const est = calcBayesianSetting(machineCode, totalG, big, reg, 0, 0, 0, 0, 0);
+  const est = calcBayesianSetting(machineCode, totalG, big, reg, 0, 0, 0, 0, 0, null, null, false);
 
   const row = [{
     group_code: 'OFFICIAL',
@@ -1511,7 +1928,7 @@ async function saveBulkPublicLogs() {
 
     const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
     const mCode = (mapped && MACHINES[mapped.machine_code]) ? mapped.machine_code : defaultMachine;
-    const est = calcBayesianSetting(mCode, totalG, big, reg, 0, 0, 0, 0, 0);
+    const est = calcBayesianSetting(mCode, totalG, big, reg, 0, 0, 0, 0, 0, null, null, false);
 
     rows.push({
       group_code: 'OFFICIAL',
@@ -1578,6 +1995,7 @@ function switchTab(tabName, btn) {
 
 window.addEventListener('DOMContentLoaded', () => {
   initSelectors();
+  restoreActiveSession();
   applyAdminUIState();
   recalcAll();
   initSupabase();
