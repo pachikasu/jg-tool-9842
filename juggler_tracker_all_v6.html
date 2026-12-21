@@ -3,262 +3,306 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GUNMA JUGGLER DB v8.6 | 群馬10店舗・設定推測＆台番カルテ</title>
+<title>GUNMA JUGGLER PLATFORM v9.0 | ヒートマップ分析＆可変ベイズ推測</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --bg: #0f1117;
-    --card: #1a1d26;
-    --card-sub: #222633;
-    --border: #2e3446;
+    --bg: #0b0d13;
+    --card: #151923;
+    --card-sub: #1e2331;
+    --card-hi: #262d3f;
+    --border: #2c344a;
     --text: #f1f5f9;
     --muted: #94a3b8;
-    --accent: #ef4444;
-    --accent-soft: rgba(239, 68, 68, 0.15);
+    --accent: #f59e0b;
+    --red: #ef4444;
     --green: #10b981;
     --blue: #3b82f6;
-    --amber: #f59e0b;
+    --cyan: #06b6d4;
     --purple: #a855f7;
-    --pink: #ec4899;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; padding: 0 0 84px 0;
     background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-    font-size: 14px; line-height: 1.45;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    font-size: 13.5px; line-height: 1.45;
   }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+
   header {
-    position: sticky; top: 0; z-index: 40;
-    background: rgba(15, 17, 23, 0.94); backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 45;
+    background: rgba(11, 13, 19, 0.95); backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
-    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 12px; display: flex; justify-content: space-between; align-items: center;
   }
-  .brand { font-weight: 800; font-size: 15px; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px; }
-  .header-badges { display: flex; align-items: center; gap: 6px; }
+  .brand { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .header-badges { display: flex; align-items: center; gap: 5px; }
   .badge-db {
-    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    font-size: 10.5px; padding: 2px 8px; border-radius: 999px;
     background: var(--card-sub); border: 1px solid var(--border); color: var(--muted);
   }
-  .badge-db.ok { border-color: var(--green); color: var(--green); }
-  .badge-db.err { border-color: var(--accent); color: var(--accent); }
+  .badge-db.ok { border-color: var(--green); color: #6ee7b7; }
+  .badge-db.err { border-color: var(--red); color: #fca5a5; }
   .badge-admin {
-    font-size: 11px; padding: 2px 8px; border-radius: 999px;
-    background: rgba(239, 68, 68, 0.2); border: 1px solid var(--accent); color: #fca5a5;
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    background: rgba(239, 68, 68, 0.2); border: 1px solid var(--red); color: #fca5a5;
     font-weight: 700; display: none;
   }
 
-  .container { max-width: 680px; margin: 0 auto; padding: 12px; }
+  .container { max-width: 960px; margin: 0 auto; padding: 10px; }
   .tab-page { display: none; }
   .tab-page.active { display: block; }
 
   .card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    border-radius: 13px; padding: 11px; margin-bottom: 10px;
   }
   .card-title {
-    font-size: 13px; font-weight: 700; color: var(--muted);
-    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 800; color: var(--muted);
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
   }
 
-  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
   input, select, textarea {
     width: 100%; background: var(--card-sub); color: var(--text);
     border: 1px solid var(--border); border-radius: 8px;
-    padding: 9px 10px; font-size: 14px; outline: none;
+    padding: 8px 9px; font-size: 13.5px; outline: none;
   }
   input:focus, select:focus, textarea:focus { border-color: var(--blue); }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 
-  /* 打ち始めモード切り替えスイッチ */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+  .btn {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: none;
+    font-weight: 700; font-size: 13px; cursor: pointer; text-align: center;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-amber { background: var(--accent); color: #111827; }
+  .btn-green { background: var(--green); color: #042016; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-sub { background: var(--card-sub); color: var(--text); border: 1px solid var(--border); }
+  .btn-xs { width: auto; padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+
+  .pill-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 3px; }
+  .pill-bar::-webkit-scrollbar { display: none; }
+  .chip-btn {
+    flex: 0 0 auto; background: var(--card-sub); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 999px; padding: 5px 10px;
+    font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .chip-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .chip-btn.amber.active { background: var(--accent); border-color: var(--accent); color: #111; }
+  .chip-btn.green.active { background: rgba(16,185,129,0.22); border-color: var(--green); color: #6ee7b7; }
+
+  .pill {
+    display: inline-block; padding: 1px 6px; border-radius: 5px;
+    font-size: 10.5px; font-weight: 700; background: var(--card-sub); border: 1px solid var(--border);
+  }
+  .pill.kado { background: rgba(245,158,11,0.18); color: #fcd34d; border-color: rgba(245,158,11,0.45); }
+  .pill.slide { background: rgba(6,182,212,0.18); color: #67e8f9; border-color: rgba(6,182,212,0.45); }
+  .pill.kesson { background: rgba(168,85,247,0.2); color: #d8b4fe; border-color: rgba(168,85,247,0.45); }
+  .pill.modoshi { background: rgba(239,68,68,0.2); color: #fca5a5; border-color: rgba(239,68,68,0.45); }
+  .pill.sue { background: rgba(16,185,129,0.18); color: #6ee7b7; border-color: rgba(16,185,129,0.45); }
+  .pill.katamari { background: rgba(250,204,21,0.2); color: #fef08a; border-color: rgba(250,204,21,0.5); }
+
+  /* ==================== ヒートマップテーブル ==================== */
+  .hm-wrap {
+    position: relative;
+    max-height: 64vh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #0e1118;
+  }
+  table.hm-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: max-content;
+    min-width: 100%;
+    font-size: 11px;
+  }
+  .hm-table th, .hm-table td {
+    border-right: 1px solid rgba(44, 52, 74, 0.75);
+    border-bottom: 1px solid rgba(44, 52, 74, 0.75);
+    padding: 4px 5px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .hm-table thead th {
+    position: sticky; top: 0; z-index: 12;
+    background: #171c28; color: var(--text);
+    font-weight: 800; min-width: 68px;
+  }
+  .hm-table th.sticky-col, .hm-table td.sticky-col {
+    position: sticky; left: 0; z-index: 10;
+    background: #141824; text-align: left;
+    min-width: 92px; max-width: 106px;
+    border-right: 2px solid #3b4562;
+  }
+  .hm-table thead th.sticky-col { z-index: 15; background: #1a2030; }
+
+  /* 島・機種境界の太線 */
+  .hm-row-island-gap td { border-top: 3px solid #f59e0b !important; }
+  .hm-row-machine-gap td { border-top: 2px solid #60a5fa !important; }
+
+  .hm-cell { cursor: pointer; min-width: 68px; position: relative; transition: filter 0.12s; }
+  .hm-cell:active { filter: brightness(1.25); }
+  .hm-main { font-weight: 800; font-size: 11.5px; line-height: 1.2; white-space: nowrap; }
+  .hm-sub { font-size: 9.5px; opacity: 0.85; line-height: 1.2; white-space: nowrap; margin-top: 1px; }
+
+  /* ヒートマップ推定設定カラー */
+  .hm-lv6 { background: rgba(239, 68, 68, 0.42); color: #fff; }
+  .hm-lv5 { background: rgba(249, 115, 22, 0.34); color: #ffedd5; }
+  .hm-lv4 { background: rgba(234, 179, 8, 0.24); color: #fef9c3; }
+  .hm-lv3 { background: rgba(51, 65, 85, 0.32); color: #cbd5e1; }
+  .hm-lv2 { background: rgba(30, 58, 138, 0.28); color: #93c5fd; }
+  .hm-lv1 { background: rgba(15, 23, 42, 0.55); color: #64748b; }
+  .hm-empty { background: transparent; color: #475569; }
+  .hm-lowg { opacity: 0.48; }
+  .hm-dimmed { opacity: 0.25; }
+
+  /* 自動「並び（塊）」ハイライト枠 */
+  .hm-cluster-top { box-shadow: inset 0 2px 0 0 #facc15, inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
+  .hm-cluster-mid { box-shadow: inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
+  .hm-cluster-bot { box-shadow: inset 0 -2px 0 0 #facc15, inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
+  .hm-cluster-tag {
+    position: absolute; top: 1px; right: 2px;
+    font-size: 8.5px; font-weight: 900; color: #fde047;
+    background: rgba(0,0,0,0.55); padding: 0 3px; border-radius: 3px;
+  }
+
+  .ev-mark {
+    display: inline-block; font-size: 9.5px; padding: 0 4px; border-radius: 4px; margin-left: 2px;
+  }
+  .ev-hot { background: rgba(239,68,68,0.28); color: #fca5a5; }
+  .ev-sat { background: rgba(59,130,246,0.28); color: #93c5fd; }
+  .ev-sun { background: rgba(245,158,11,0.25); color: #fcd34d; }
+
+  /* 狙い台カード */
+  .target-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
+  @media (min-width: 640px) { .target-grid { grid-template-columns: 1fr 1fr; } }
+  .target-card {
+    background: var(--card-sub); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent); border-radius: 10px; padding: 9px 10px;
+    cursor: pointer;
+  }
+  .target-card.rank-top { border-left-color: var(--red); background: linear-gradient(135deg, rgba(239,68,68,0.1), var(--card-sub)); }
+
+  /* ==================== 実戦タブ（複数台スロット＆可変カウンター） ==================== */
+  .slot-bar {
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    padding: 0 0 8px 0; margin-bottom: 6px;
+  }
+  .slot-bar::-webkit-scrollbar { display: none; }
+  .slot-tab {
+    flex: 0 0 auto; background: var(--card-sub); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 999px; padding: 5px 11px;
+    font-size: 11.5px; font-weight: 700; cursor: pointer;
+  }
+  .slot-tab.active { background: var(--accent); color: #111; border-color: var(--accent); }
+
   .mode-switch {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-    background: var(--bg); padding: 4px; border-radius: 10px;
-    border: 1px solid var(--border); margin-bottom: 10px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+    background: var(--bg); padding: 4px; border-radius: 9px; border: 1px solid var(--border); margin-bottom: 8px;
   }
   .mode-btn {
-    border: none; border-radius: 7px; padding: 8px 6px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
-    background: transparent; color: var(--muted); transition: 0.15s;
+    border: none; border-radius: 6px; padding: 7px 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer; background: transparent; color: var(--muted);
   }
-  .mode-btn.active {
-    background: var(--blue); color: #fff; box-shadow: 0 2px 8px rgba(59,130,246,0.35);
-  }
-  .mid-start-panel {
-    display: none; background: rgba(245, 158, 11, 0.08);
-    border: 1px solid rgba(245, 158, 11, 0.35);
-    border-radius: 9px; padding: 9px; margin-bottom: 8px;
-  }
-  .mid-start-panel.show { display: block; }
+  .mode-btn.active { background: var(--blue); color: #fff; }
 
-  /* 台番カルテバナー */
-  .karte-box {
-    margin-top: 8px; padding: 10px; border-radius: 8px;
-    background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.35);
-    font-size: 12px;
+  .g-quick-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 6px; }
+  .g-qbtn {
+    background: var(--card-hi); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 0; font-size: 12px; font-weight: 800; cursor: pointer;
   }
-  .karte-box.empty {
-    background: var(--card-sub); border-color: var(--border); color: var(--muted);
-  }
-  .karte-row {
-    display: flex; justify-content: space-between; padding: 5px 0;
-    border-bottom: 1px dashed rgba(255,255,255,0.08);
-  }
-  .karte-row:last-child { border-bottom: none; }
+  .g-qbtn:active { transform: scale(0.95); }
 
-  /* カウンター上部ヘッダー */
-  .counter-toolbar {
-    display: flex; justify-content: space-between; align-items: center;
-    margin: 4px 2px 6px; font-size: 11px; color: var(--muted);
-  }
-  .toggle-chip {
-    background: var(--card-sub); border: 1px solid var(--border); color: var(--muted);
-    border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
-  }
-  .toggle-chip.on {
-    background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7;
-  }
-
-  /* カウンターボタン（6ボタン・排反カウント設計） */
-  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; }
+  .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
   .cnt-btn {
     background: var(--card-sub); border: 1px solid var(--border);
-    border-radius: 12px; padding: 10px 8px; text-align: center;
+    border-radius: 11px; padding: 10px 9px; text-align: center;
     cursor: pointer; user-select: none; position: relative;
   }
   .cnt-btn:active { transform: scale(0.97); }
-  .cnt-btn.big { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.12); }
-  .cnt-btn.reg { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); }
-  .cnt-btn.ch-big { border-color: rgba(236, 72, 153, 0.55); background: rgba(236, 72, 153, 0.13); }
-  .cnt-btn.ch-reg { border-color: rgba(251, 146, 60, 0.55); background: rgba(251, 146, 60, 0.13); }
-  .cnt-btn.grape { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.12); }
-  .cnt-btn.cherry { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.12); }
-  .cnt-btn.disabled-look { opacity: 0.48; }
-  .cnt-label { font-size: 11px; font-weight: 700; color: var(--muted); }
-  .cnt-val { font-size: 24px; font-weight: 800; margin: 1px 0; }
-  .cnt-prob { font-size: 12px; color: var(--text); font-weight: 600; }
-  .cnt-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .cnt-btn.wide { grid-column: span 2; display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; text-align: left; }
+  .cnt-btn.big { border-color: rgba(239,68,68,0.55); background: rgba(239,68,68,0.12); }
+  .cnt-btn.reg { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.12); }
+  .cnt-btn.grape { border-color: rgba(16,185,129,0.55); background: rgba(16,185,129,0.13); }
+  .cnt-btn.cherry { border-color: rgba(168,85,247,0.55); background: rgba(168,85,247,0.12); }
+  .cnt-btn.special { border-color: rgba(6,182,212,0.55); background: rgba(6,182,212,0.12); }
+  .cnt-label { font-size: 11.5px; font-weight: 800; color: #e2e8f0; }
+  .cnt-val { font-size: 24px; font-weight: 900; line-height: 1.15; margin: 2px 0; }
+  .cnt-prob { font-size: 11.5px; font-weight: 700; }
+  .cnt-sub { font-size: 10px; color: var(--muted); }
   .minus-chip {
-    position: absolute; top: 6px; right: 6px;
-    background: rgba(0,0,0,0.45); border: 1px solid var(--border);
-    color: var(--muted); border-radius: 6px; padding: 2px 7px; font-size: 11px;
+    position: absolute; top: 5px; right: 5px;
+    background: rgba(0,0,0,0.5); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 5px; padding: 1px 6px; font-size: 10.5px;
+  }
+  .cnt-btn.wide .minus-chip { position: static; margin-left: 8px; padding: 4px 8px; }
+
+  .est-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; font-size: 12px; }
+  .est-s { width: 42px; font-weight: 800; }
+  .est-bar-bg { flex: 1; height: 12px; background: var(--card-sub); border-radius: 999px; overflow: hidden; }
+  .est-bar-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width 0.2s; }
+  .est-bar-fill.mid { background: var(--accent); }
+  .est-bar-fill.high { background: linear-gradient(90deg, #f97316, #ef4444); }
+  .est-pct { width: 48px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  table.spec-tbl { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+  table.spec-tbl th, table.spec-tbl td { border-bottom: 1px solid var(--border); padding: 5px 3px; }
+  table.spec-tbl th { color: var(--muted); }
+  table.spec-tbl input { padding: 4px 2px; font-size: 11px; text-align: center; border-radius: 5px; }
+
+  /* モーダル */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+    z-index: 70; display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-sheet {
+    background: var(--card); border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0; width: 100%; max-width: 680px;
+    max-height: 86vh; overflow-y: auto; padding: 14px;
   }
 
-  /* 設定推測バー */
-  .est-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
-  .est-s { width: 42px; font-weight: 700; }
-  .est-bar-bg { flex: 1; height: 10px; background: var(--card-sub); border-radius: 999px; overflow: hidden; }
-  .est-bar-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width 0.25s; }
-  .est-bar-fill.high { background: var(--accent); }
-  .est-pct { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
-
-  /* 設定推測詳細カード */
-  .factor-card {
-    background: var(--card-sub); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px; margin-bottom: 9px;
-  }
-  .factor-card.core { border-left: 3px solid var(--amber); }
-  .factor-card.sub-factor { border-left: 3px solid var(--blue); }
-  .factor-card.ref-factor { border-left: 3px solid var(--muted); opacity: 0.9; }
-  .factor-head {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 4px; gap: 6px;
-  }
-  .factor-name { font-weight: 700; font-size: 13px; }
-  .factor-prob-row {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; margin-bottom: 6px; gap: 6px; flex-wrap: wrap;
-  }
-  .prox-bar-wrap {
-    position: relative; height: 11px; background: #12151e;
-    border-radius: 999px; overflow: hidden; border: 1px solid var(--border);
-  }
-  .prox-bar-fill {
-    height: 100%; border-radius: 999px; transition: width 0.3s;
-    background: linear-gradient(90deg, #3b82f6 0%, #10b981 55%, #ef4444 100%);
-  }
-  .prox-bar-fill.neutral { background: #475569; }
-  .prox-scale {
-    display: flex; justify-content: space-between;
-    font-size: 10px; color: var(--muted); margin-top: 3px;
-  }
-  .weight-tag {
-    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
-    margin-right: 4px;
-  }
-  .weight-tag.w-core { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-  .weight-tag.w-sub { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
-  .weight-tag.w-ref { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
-  .impact-badge {
-    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
-    background: rgba(59, 130, 246, 0.16); color: #93c5fd; white-space: nowrap;
-  }
-  .impact-badge.strong { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-  .spec-table {
-    width: 100%; border-collapse: collapse; font-size: 11px; text-align: center;
-  }
-  .spec-table th, .spec-table td {
-    padding: 5px 3px; border-bottom: 1px solid var(--border);
-    font-variant-numeric: tabular-nums;
-  }
-  .spec-table th { color: var(--muted); font-weight: 700; }
-
-  .btn {
-    width: 100%; padding: 11px; border-radius: 9px; border: none;
-    font-weight: 700; font-size: 14px; cursor: pointer;
-  }
-  .btn-primary { background: var(--blue); color: #fff; }
-  .btn-danger { background: var(--accent); color: #fff; }
-  .btn-green { background: var(--green); color: #062118; }
-  .btn-sub { background: var(--card-sub); color: var(--text); border: 1px solid var(--border); }
-
-  /* ボトムナビ（一般4タブ / 管理者5タブ動的切替） */
+  /* ボトムナビ */
   nav.bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
-    background: rgba(20, 23, 31, 0.96); backdrop-filter: blur(10px);
+    background: rgba(15, 18, 26, 0.96); backdrop-filter: blur(10px);
     border-top: 1px solid var(--border);
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 5px 0 max(5px, env(safe-area-inset-bottom));
   }
-  nav.bottom-nav.admin-mode {
-    grid-template-columns: repeat(5, 1fr);
-  }
+  nav.bottom-nav.admin-mode { grid-template-columns: repeat(4, 1fr); }
   .nav-item {
     background: none; border: none; color: var(--muted);
-    font-size: 10px; font-weight: 600; display: flex; flex-direction: column;
-    align-items: center; gap: 3px; cursor: pointer; padding: 4px 0;
+    font-size: 10.5px; font-weight: 700; display: flex; flex-direction: column;
+    align-items: center; gap: 2px; cursor: pointer; padding: 3px 0;
   }
-  .nav-item.active { color: var(--blue); }
+  .nav-item.active { color: var(--accent); }
   .nav-item.admin-tab { display: none; color: #fca5a5; }
   nav.bottom-nav.admin-mode .nav-item.admin-tab { display: flex; }
-  .nav-item.admin-tab.active { color: var(--accent); }
+  .nav-item.admin-tab.active { color: var(--red); }
   .nav-icon { font-size: 17px; }
 
-  .pill {
-    display: inline-block; padding: 2px 7px; border-radius: 6px;
-    font-size: 11px; font-weight: 700; background: var(--card-sub);
-  }
-  .pill.high { background: var(--accent-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
-  .pill.plus { background: rgba(16,185,129,0.15); color: #6ee7b7; }
-  .pill.minus { background: rgba(239,68,68,0.15); color: #fca5a5; }
-  .session-status {
-    font-size: 11px; color: var(--muted); margin-top: 7px;
-    display: flex; justify-content: space-between; align-items: center;
-  }
   .toast {
-    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
-    background: #1e293b; border: 1px solid var(--blue); color: #fff;
-    padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
-    z-index: 99; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.5);
-    white-space: nowrap;
+    position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+    background: #1e293b; border: 1px solid var(--accent); color: #fff;
+    padding: 7px 15px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    z-index: 99; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.55); white-space: nowrap;
   }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">🤡 GUNMA JUGGLER DB <span style="font-size:11px;color:var(--blue);">v8.6</span></div>
+  <div class="brand">🤡 GUNMA JUGGLER <span style="font-size:11px;color:var(--accent);">v9.0</span></div>
   <div class="header-badges">
     <span id="adminModeBadge" class="badge-admin">🛡️ 管理者</span>
     <span id="dbStatusBadge" class="badge-db">DB未接続</span>
@@ -268,255 +312,320 @@
 
 <div class="container">
 
-  <!-- ==================== 1. 実戦カウンター＆台番カルテ ==================== -->
-  <section id="tab-play" class="tab-page active">
+  <!-- ==================== TAB 1: 分析・狙い台（ヒートマップ＆自動抽出） ==================== -->
+  <section id="tab-analyze" class="tab-page active">
     <div class="card">
       <div class="card-title">
-        <span>📍 ホール・台番指定（公式マスタ自動照合）</span>
-        <span id="groupBadge" style="font-size:11px;color:var(--green);"></span>
+        <span>🏯 店舗・機種・日程フィルタ</span>
+        <button class="btn btn-sub btn-xs" onclick="reloadHallData(true)">🔄 最新データ取得</button>
       </div>
       <div class="grid-2" style="margin-bottom:8px;">
         <div>
-          <label>店舗（群馬厳選10店舗）</label>
-          <select id="playHall" onchange="onHallOrUnitChange()"></select>
+          <label>対象店舗（群馬10店舗）</label>
+          <select id="anaHall" onchange="onAnalyzeHallChange()"></select>
         </div>
         <div>
-          <label>台番号（半角数字）</label>
-          <input type="number" id="playUnitNo" placeholder="例: 964" inputmode="numeric" oninput="onHallOrUnitChange()">
-        </div>
-      </div>
-      <div>
-        <label>機種名（マスタ自動セット／入替時は自由変更可）</label>
-        <select id="playMachine" onchange="onMachineManualChange()"></select>
-      </div>
-      <div id="unitKartePreview" class="karte-box empty">
-        店舗と台番号を入力すると、公式マスタの機種と過去の台番カルテ（BB/RB/推定設定）がここに表示されます。
-      </div>
-    </div>
-
-    <!-- 打ち始めモード＆回転数・収支入力 -->
-    <div class="card">
-      <div class="card-title">
-        <span>⏱ 打ち始め条件 ＆ 収支トラッキング</span>
-        <span id="exchangeRateLabel" style="font-size:11px;color:var(--amber);">5.56枚交換</span>
-      </div>
-
-      <div class="mode-switch">
-        <button type="button" id="btnModeZero" class="mode-btn active" onclick="setPlayMode('zero')">🌅 朝イチ 0Gから</button>
-        <button type="button" id="btnModeMid" class="mode-btn" onclick="setPlayMode('mid')">🔄 途中から打ち始め</button>
-      </div>
-
-      <div id="midStartPanel" class="mid-start-panel">
-        <div style="font-size:11px;font-weight:700;color:#fbbf24;margin-bottom:6px;">
-          📌 着席時点の台データ（前任者区間は合算確率、個人区間は単独/重複に分離して推測）
-        </div>
-        <div class="grid-3">
-          <div>
-            <label>打ち始め総G</label>
-            <input type="number" id="startG" value="0" inputmode="numeric" oninput="recalcAll()">
-          </div>
-          <div>
-            <label>打ち始めBIG</label>
-            <input type="number" id="startBig" value="0" inputmode="numeric" oninput="recalcAll()">
-          </div>
-          <div>
-            <label>打ち始めREG</label>
-            <input type="number" id="startReg" value="0" inputmode="numeric" oninput="recalcAll()">
-          </div>
+          <label>機種フィルタ（機種別 / 島全体）</label>
+          <select id="anaMachine" onchange="renderAnalyzeAll()"></select>
         </div>
       </div>
 
       <div class="grid-2" style="margin-bottom:8px;">
         <div>
-          <label>現在の総回転数 (G)</label>
-          <input type="number" id="currentG" value="0" inputmode="numeric" oninput="recalcAll()">
+          <label>特定日・曜日フィルタ</label>
+          <select id="anaDayFilter" onchange="renderAnalyzeAll()">
+            <option value="all">全日程（連続推移）</option>
+            <option value="ev_hall">この店の特定日のみ</option>
+            <option value="d5">5のつく日のみ (⑤)</option>
+            <option value="d7">7のつく日のみ (⑦)</option>
+            <option value="d39">3・9のつく日のみ (③⑨)</option>
+            <option value="weekend">土日（週末）のみ</option>
+            <option value="weekday_norm">通常平日のみ</option>
+          </select>
         </div>
         <div>
-          <label>自分の個人回転数</label>
-          <input type="text" id="myGamesDisp" value="0 G" readonly style="font-weight:700;color:var(--blue);">
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div>
-          <label>投資金額 (円)</label>
-          <input type="number" id="investYen" value="0" step="1000" inputmode="numeric" oninput="recalcAll()">
-        </div>
-        <div>
-          <label>回収枚数 (枚)</label>
-          <input type="number" id="recoverCoins" value="0" inputmode="numeric" oninput="recalcAll()">
-        </div>
-        <div>
-          <label>現在収支</label>
-          <input type="text" id="profitDisp" value="±0円" readonly style="font-weight:700;">
-        </div>
-      </div>
-    </div>
-
-    <!-- カウンター設定バー -->
-    <div class="counter-toolbar">
-      <span>🛡️ 自動保存中（リロード保護）</span>
-      <button type="button" id="btnOverlapToggle" class="toggle-chip on" onclick="toggleOverlapMode()">
-        🍒 重複分離判別: ON
-      </button>
-    </div>
-
-    <!-- 小役・ボーナス・チェリー重複カウンター（6ボタン排反構成） -->
-    <div class="counter-grid">
-      <div class="cnt-btn big" onclick="addCount('big', 1)">
-        <span class="minus-chip" onclick="event.stopPropagation(); addCount('big', -1)">-1</span>
-        <div class="cnt-label">自分 BIG (単独時はここ)</div>
-        <div class="cnt-val" id="valBig">0</div>
-        <div class="cnt-prob" id="probBig">個人 1/---</div>
-        <div class="cnt-sub" id="totalBigSub">台累計: 0回 (個人非重複0)</div>
-      </div>
-      <div class="cnt-btn reg" onclick="addCount('reg', 1)">
-        <span class="minus-chip" onclick="event.stopPropagation(); addCount('reg', -1)">-1</span>
-        <div class="cnt-label">自分 REG (単独時はここ)</div>
-        <div class="cnt-val" id="valReg">0</div>
-        <div class="cnt-prob" id="probReg">個人 1/---</div>
-        <div class="cnt-sub" id="totalRegSub">台累計: 0回 (個人非重複0)</div>
-      </div>
-      <div class="cnt-btn ch-big" id="cardChBig" onclick="addCherryBonus('chBig', 1)">
-        <span class="minus-chip" onclick="event.stopPropagation(); addCherryBonus('chBig', -1)">-1</span>
-        <div class="cnt-label" id="lblChBig">🍒 重複 BIG</div>
-        <div class="cnt-val" id="valChBig">0</div>
-        <div class="cnt-prob" id="probChBig">1/---</div>
-        <div class="cnt-sub">自分BIGも自動+1</div>
-      </div>
-      <div class="cnt-btn ch-reg" id="cardChReg" onclick="addCherryBonus('chReg', 1)">
-        <span class="minus-chip" onclick="event.stopPropagation(); addCherryBonus('chReg', -1)">-1</span>
-        <div class="cnt-label" id="lblChReg">🍒 重複 REG</div>
-        <div class="cnt-val" id="valChReg">0</div>
-        <div class="cnt-prob" id="probChReg">1/---</div>
-        <div class="cnt-sub">自分REGも自動+1</div>
-      </div>
-      <div class="cnt-btn grape" onclick="addCount('grape', 1)">
-        <span class="minus-chip" onclick="event.stopPropagation(); addCount('grape', -1)">-1</span>
-        <div class="cnt-label" id="lblGrape">🍇 ぶどう</div>
-        <div class="cnt-val" id="valGrape">0</div>
-        <div class="cnt-prob" id="probGrape">1/---</div>
-        <div class="cnt-sub">個人G基準</div>
-      </div>
-      <div class="cnt-btn cherry" onclick="addCount('cherry', 1)">
-        <span class="minus-chip" onclick="event.stopPropagation(); addCount('cherry', -1)">-1</span>
-        <div class="cnt-label" id="lblCherry">🍒 非重複チェリー</div>
-        <div class="cnt-val" id="valCherry">0</div>
-        <div class="cnt-prob" id="probCherry">1/---</div>
-        <div class="cnt-sub" id="subCherry">非ペカ時のみタップ</div>
-      </div>
-    </div>
-
-    <!-- 設定推測結果サマリー -->
-    <div class="card">
-      <div class="card-title">
-        <span>📊 設定推測（区間・単独/重複完全分離ベイズ）</span>
-        <span id="combProbBadge" class="pill">台合算 1/---</span>
-      </div>
-      <div id="settingBars"></div>
-      <div style="margin-top:10px;display:grid;grid-template-columns:2fr 1fr;gap:8px;">
-        <button class="btn btn-primary" id="btnSavePlay" onclick="savePlayLog()">☁️ 実戦＆収支をDB保存</button>
-        <button class="btn btn-sub" onclick="resetCounter()">リセット(次台)</button>
-      </div>
-      <div class="session-status">
-        <span id="saveSyncState">状態: 未保存（新規記録）</span>
-        <span id="jstDateDisp"></span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== 2. 設定推測詳細タブ ==================== -->
-  <section id="tab-detail" class="tab-page">
-    <div class="card">
-      <div class="card-title">
-        <span>🎯 要素別・高設定支持度 ＆ 情報寄与度分析</span>
-        <span id="detailMachineBadge" class="pill high">マイジャグラーV</span>
-      </div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5;">
-        前任者区間（合算）と個人区間（非重複ボーナス・重複ボーナス・小役）を<b>二重計上なしで分離評価</b>しています。設定差の小さい要素は自然に情報寄与度（影響度%）が低く抑えられます。
-      </div>
-      <div id="detailSummaryBox" style="background:var(--card-sub);padding:9px 10px;border-radius:8px;margin-bottom:10px;font-size:12px;"></div>
-      <div id="factorBarsContainer"></div>
-    </div>
-
-    <!-- 選択中機種の設定1〜6解析スペック一覧表 -->
-    <div class="card">
-      <div class="card-title"><span>📋 選択機種の理論値テーブル（— は設定なし）</span></div>
-      <div style="overflow-x:auto;">
-        <table class="spec-table" id="machineSpecTable"></table>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== 3. 店舗情報＆台番過去カルテ閲覧 ==================== -->
-  <section id="tab-halls" class="tab-page">
-    <div class="card">
-      <div class="card-title"><span>🏯 群馬厳選10店舗・公式台番マップ</span></div>
-      <select id="guideHallSelect" onchange="renderHallGuide()" style="margin-bottom:10px;"></select>
-      <div id="hallGuideDetail"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span>📈 この店舗の過去データ・高設定カルテ</span>
-        <button class="btn-sub" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="loadHallPublicHistory()">更新</button>
-      </div>
-      <div class="grid-2" style="margin-bottom:8px;">
-        <div>
-          <label>台番号で絞り込み（空欄で全履歴）</label>
-          <input type="number" id="filterUnitInput" placeholder="例: 964" inputmode="numeric" oninput="loadHallPublicHistory()">
-        </div>
-        <div>
-          <label>表示フィルタ</label>
-          <select id="filterHighOnly" onchange="loadHallPublicHistory()">
-            <option value="all">すべて表示（日付順）</option>
-            <option value="high">推定設定5・6のみ表示</option>
+          <label>表示日数上限</label>
+          <select id="anaLimitDays" onchange="renderAnalyzeAll()">
+            <option value="10" selected>直近10日分</option>
+            <option value="14">直近14日分</option>
+            <option value="30">直近30日分</option>
+            <option value="999">全期間</option>
           </select>
         </div>
       </div>
-      <div id="hallPublicHistoryList" style="font-size:12px;color:var(--muted);">読み込み中...</div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <div class="pill-bar" id="hmModeBar">
+          <button class="chip-btn active" onclick="setHmMode('rb_comb', this)">RB＋合算</button>
+          <button class="chip-btn" onclick="setHmMode('comb_cnt', this)">合算＋回数</button>
+          <button class="chip-btn" onclick="setHmMode('setting', this)">推定設定</button>
+          <button class="chip-btn" onclick="setHmMode('diff', this)">推定差枚</button>
+        </div>
+        <button id="btnHighGOnly" class="chip-btn green" onclick="toggleHighGEmphasis()">3500G+強調</button>
+      </div>
     </div>
 
+    <!-- ヒートマップ本体 -->
+    <div class="card" style="padding:9px;">
+      <div class="card-title" style="margin-bottom:6px;">
+        <span id="hmTitleLabel">📊 台番×日付 ヒートマップ</span>
+        <span style="font-size:10.5px;color:var(--muted);">金枠＝並び塊 / タップで詳細＆実戦転送</span>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;font-size:10px;">
+        <span class="pill" style="background:rgba(239,68,68,0.42);color:#fff;">設6域</span>
+        <span class="pill" style="background:rgba(249,115,22,0.34);color:#ffedd5;">設5域</span>
+        <span class="pill" style="background:rgba(234,179,8,0.24);color:#fef9c3;">設4域</span>
+        <span class="pill" style="background:rgba(51,65,85,0.4);color:#cbd5e1;">中間</span>
+        <span class="pill" style="background:rgba(30,58,138,0.35);color:#93c5fd;">低設域</span>
+        <span class="pill" style="border-color:#f59e0b;color:#fcd34d;">橙線:島切れ目</span>
+        <span class="pill" style="border-color:#60a5fa;color:#93c5fd;">青線:機種境界</span>
+      </div>
+      <div id="hmContainer" class="hm-wrap">
+        <div style="padding:24px;text-align:center;color:var(--muted);">データを読み込んでいます...</div>
+      </div>
+    </div>
+
+    <!-- 次回狙い台候補 自動抽出 -->
     <div class="card">
-      <div class="card-title"><span>🔒 グループ専用・店舗クセ／特定日メモ</span></div>
-      <textarea id="hallGroupMemo" rows="3" placeholder="例：7のつく日はゴゴ3の961〜966並びが強い。朝イチ抽選は9:30締切。"></textarea>
-      <button class="btn btn-primary" style="margin-top:8px;" onclick="saveHallMemo()">グループ攻略メモを保存</button>
+      <div class="card-title">
+        <span>🎯 次回狙い台候補（過去クセ自動抽出）</span>
+        <div style="display:flex;gap:4px;" id="nextDayTypeBar">
+          <button class="chip-btn amber active" onclick="setNextTargetMode('event', this)">特定日想定</button>
+          <button class="chip-btn amber" onclick="setNextTargetMode('weekend', this)">週末想定</button>
+          <button class="chip-btn amber" onclick="setNextTargetMode('normal', this)">通常日想定</button>
+        </div>
+      </div>
+      <div id="targetSummaryNote" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
+      <div id="targetCandidatesBox" class="target-grid"></div>
+    </div>
+
+    <!-- 店舗攻略共有メモ -->
+    <div class="card">
+      <div class="card-title"><span>🔒 店舗全体クセ・特定日メモ（グループ共有）</span></div>
+      <textarea id="hallGroupMemo" rows="2" placeholder="例：7のつく日はマイV全台〜ネオアイム先頭またぎ塊、通常日は好調台の隣スライド重視"></textarea>
+      <button class="btn btn-sub" style="margin-top:6px;" onclick="saveHallMemo()">店舗メモをクラウド保存</button>
     </div>
   </section>
 
-  <!-- ==================== 4. 収支履歴 ＆ DB・管理者ログイン ==================== -->
-  <section id="tab-settings" class="tab-page">
+  <!-- ==================== TAB 2: 実戦推測（機種別可変カウンター＆ベイズ推測） ==================== -->
+  <section id="tab-play" class="tab-page">
+    <!-- 複数台スロット切替バー -->
+    <div class="slot-bar" id="slotBar"></div>
+
+    <!-- 店舗・台番・機種＆判別項目カスタマイズ -->
     <div class="card">
       <div class="card-title">
-        <span>💰 グループ実戦収支＆戦績サマリー</span>
-        <button class="btn-sub" style="padding:3px 8px;font-size:11px;border-radius:6px;" onclick="loadPlayLogsList()">再読込</button>
+        <span>📍 実戦ホール・台番・機種指定</span>
+        <span id="playDateBadge" style="font-size:11px;color:var(--accent);"></span>
       </div>
-      <div id="summaryStats" class="grid-3" style="margin-bottom:10px;text-align:center;"></div>
-      <div id="playLogsList" style="font-size:12px;"></div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <div style="grid-column: span 2;">
+          <label>店舗</label>
+          <select id="playHall" onchange="onPlayHallUnitChange()"></select>
+        </div>
+        <div>
+          <label>台番号</label>
+          <input type="number" id="playUnitNo" placeholder="例: 800" inputmode="numeric" oninput="onPlayHallUnitChange()">
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>機種（マスタ自動連動／手動変更可）</label>
+          <select id="playMachine" onchange="onPlayMachineChange()"></select>
+        </div>
+        <div>
+          <label>実戦日（JST基準）</label>
+          <input type="date" id="playDateInput" onchange="onPlayMetaChange()">
+        </div>
+      </div>
+
+      <!-- 機種別・可変判別項目トグル -->
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+          <span style="font-size:11px;font-weight:800;color:#cbd5e1;">🎛️ この台の判別カウント項目（ワンタップ可変）</span>
+          <button class="btn-sub btn-xs" onclick="applyMachineDefaultToggles()">機種標準に戻す</button>
+        </div>
+        <div class="pill-bar" id="factorToggleBar"></div>
+        <div id="factorHintText" style="font-size:10.5px;color:var(--muted);margin-top:4px;"></div>
+      </div>
+
+      <!-- ミニ過去カルテ -->
+      <div id="playMiniKarte" style="margin-top:8px;font-size:11.5px;color:var(--muted);"></div>
     </div>
 
+    <!-- 打ち始めモード＆回転数 -->
     <div class="card">
-      <div class="card-title"><span>☁️ Supabase クラウド接続 ＆ 秘密の部屋（合言葉）</span></div>
+      <div class="card-title">
+        <span>⏱ 回転数 ＆ 打ち始め区間分離</span>
+        <span id="exchangeRateLabel" style="font-size:11px;color:var(--accent);">5.56枚交換</span>
+      </div>
+      <div class="mode-switch">
+        <button type="button" id="btnModeZero" class="mode-btn active" onclick="setPlayMode('zero')">🌅 朝イチ 0G開始</button>
+        <button type="button" id="btnModeMid" class="mode-btn" onclick="setPlayMode('mid')">🔄 途中打ち（前任分離）</button>
+      </div>
+
+      <div id="midStartPanel" style="display:none;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.35);border-radius:9px;padding:8px;margin-bottom:8px;">
+        <div style="font-size:11px;font-weight:700;color:#fcd34d;margin-bottom:5px;">📌 着席時のデータカウンター値（前任区間として分離計算）</div>
+        <div class="grid-3">
+          <div><label>開始時総G</label><input type="number" id="startG" value="0" inputmode="numeric" oninput="onSpinInputChange('start')"></div>
+          <div><label>前任BIG</label><input type="number" id="startBig" value="0" inputmode="numeric" oninput="onSpinInputChange('start')"></div>
+          <div><label>前任REG</label><input type="number" id="startReg" value="0" inputmode="numeric" oninput="onSpinInputChange('start')"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>現在の台総回転数 (G)</label>
+          <input type="number" id="currentG" value="0" inputmode="numeric" oninput="onSpinInputChange('current')" style="font-weight:800;font-size:16px;">
+        </div>
+        <div>
+          <label>個人回転数（小役・分離分母）</label>
+          <input type="text" id="myGamesDisp" value="0 G" readonly style="font-weight:800;font-size:16px;color:var(--green);">
+        </div>
+      </div>
+      <div class="g-quick-row">
+        <button class="g-qbtn" onclick="bumpGames(1)">+1G</button>
+        <button class="g-qbtn" onclick="bumpGames(10)">+10G</button>
+        <button class="g-qbtn" onclick="bumpGames(50)">+50G</button>
+        <button class="g-qbtn" onclick="bumpGames(100)">+100G</button>
+        <button class="g-qbtn" style="color:#fca5a5;" onclick="bumpGames(-10)">-10G</button>
+      </div>
+    </div>
+
+    <!-- 動的カウンターボタン群 -->
+    <div class="card">
+      <div class="card-title">
+        <span>🎰 カウンター（タップで+1 / 右上で-1）</span>
+        <button class="btn-sub btn-xs" onclick="undoLastCount()">↩ 直前取消</button>
+      </div>
+      <div id="dynamicCounterGrid" class="counter-grid"></div>
+      <div id="counterSummaryPills" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div>
+    </div>
+
+    <!-- ベイズ設定推測（フラット vs ホール傾向込み） -->
+    <div class="card">
+      <div class="card-title">
+        <span>📊 排反・区間分離ベイズ設定推測</span>
+        <span id="estExpectedBadge" class="pill kado">期待設定 ---</span>
+      </div>
+
       <div style="margin-bottom:8px;">
+        <label>事前配分モード（フラット vs ホール状況加味）</label>
+        <div class="pill-bar" id="priorModeBar">
+          <button class="chip-btn active" onclick="setPriorMode('flat', this)">⚖️ フラット（台数値のみ）</button>
+          <button class="chip-btn" onclick="setPriorMode('target', this)">🎯 本命狙い台</button>
+          <button class="chip-btn" onclick="setPriorMode('event', this)">🔥 特定日ベース</button>
+          <button class="chip-btn" onclick="setPriorMode('normal', this)">🏢 通常営業ベース</button>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:10px;text-align:center;">
+        <div style="background:var(--card-sub);padding:7px;border-radius:8px;">
+          <div style="font-size:10.5px;color:var(--muted);">設定4以上</div>
+          <div id="estProb456" style="font-size:17px;font-weight:900;color:var(--accent);">50.0%</div>
+        </div>
+        <div style="background:var(--card-sub);padding:7px;border-radius:8px;">
+          <div style="font-size:10.5px;color:var(--muted);">設定5・6</div>
+          <div id="estProb56" style="font-size:17px;font-weight:900;color:#f87171;">33.3%</div>
+        </div>
+        <div style="background:var(--card-sub);padding:7px;border-radius:8px;">
+          <div style="font-size:10.5px;color:var(--muted);">推定機械割</div>
+          <div id="estPayout" style="font-size:17px;font-weight:900;color:#6ee7b7;">100.0%</div>
+        </div>
+      </div>
+      <div id="flatCompareLine" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
+      <div id="settingBars"></div>
+
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#93c5fd;">📋 実戦値 vs 設定1〜6解析値 比較表を開く</summary>
+        <div style="overflow-x:auto;margin-top:6px;">
+          <table class="spec-tbl" id="liveSpecCompareTbl"></table>
+        </div>
+      </details>
+    </div>
+
+    <!-- 投資・回収・DB保存 -->
+    <div class="card">
+      <div class="card-title"><span>💰 投資・回収 ＆ クラウド実戦保存</span></div>
+      <div class="grid-3" style="margin-bottom:6px;">
+        <div>
+          <label>投資金額 (円)</label>
+          <input type="number" id="investYen" value="0" step="1000" inputmode="numeric" oninput="onPlayMetaChange()">
+        </div>
+        <div>
+          <label>回収枚数 (枚)</label>
+          <input type="number" id="recoverCoins" value="0" inputmode="numeric" oninput="onPlayMetaChange()">
+        </div>
+        <div>
+          <label>現在収支</label>
+          <input type="text" id="profitDisp" value="±0円" readonly style="font-weight:800;">
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;margin-bottom:10px;">
+        <button class="chip-btn" onclick="bumpInvest(1000)">投資+1k</button>
+        <button class="chip-btn" onclick="bumpInvest(5000)">投資+5k</button>
+        <button class="chip-btn" onclick="bumpInvest(-1000)">投資-1k</button>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+        <button id="btnSavePlayLog" class="btn btn-primary" onclick="savePlayLog()">☁️ 実戦＆収支をDB保存</button>
+        <button class="btn btn-sub" onclick="resetCurrentSlot()">この台リセット</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 収支・機種設定・DB接続 ==================== -->
+  <section id="tab-settings" class="tab-page">
+    <!-- 収支サマリー -->
+    <div class="card">
+      <div class="card-title">
+        <span>💰 グループ実戦収支＆戦績履歴</span>
+        <button class="btn-sub btn-xs" onclick="loadPlayLogsList()">再読込</button>
+      </div>
+      <div id="summaryStats" class="grid-3" style="margin-bottom:8px;text-align:center;"></div>
+      <div id="playLogsList" style="font-size:12px;max-height:260px;overflow-y:auto;"></div>
+    </div>
+
+    <!-- 機種別確率＆初期トグル可変エディタ -->
+    <div class="card">
+      <div class="card-title">
+        <span>🔧 機種別スペック＆標準判別プリセット設定</span>
+        <button class="btn-sub btn-xs" onclick="resetMachineCustom()">初期値に戻す</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin:0 0 8px 0;">
+        機種ごとの設定1〜6確率分母（1/○○）や初期ON項目をカスタマイズして端末に保存できます。
+      </p>
+      <div style="margin-bottom:8px;">
+        <label>編集する機種</label>
+        <select id="editSpecMachine" onchange="renderSpecEditor()"></select>
+      </div>
+      <div id="specEditorDefaultToggles" class="pill-bar" style="margin-bottom:8px;"></div>
+      <div style="overflow-x:auto;">
+        <table class="spec-tbl" id="specEditorTable"></table>
+      </div>
+      <button class="btn btn-amber" style="margin-top:8px;" onclick="saveSpecEditor()">この機種のカスタム設定を保存</button>
+    </div>
+
+    <!-- Supabase接続設定 -->
+    <div class="card">
+      <div class="card-title"><span>☁️ Supabase クラウド接続 ＆ 合言葉</span></div>
+      <div style="margin-bottom:7px;">
         <label>Supabase Project URL</label>
         <input type="text" id="cfgUrl" placeholder="https://xxxxxxxxxxxx.supabase.co">
       </div>
-      <div style="margin-bottom:8px;">
-        <label>Supabase Legacy anon public key</label>
-        <input type="password" id="cfgKey" placeholder="eyJhbGci...">
+      <div style="margin-bottom:7px;">
+        <label>Supabase Publishable / Anon Key</label>
+        <input type="password" id="cfgKey" placeholder="eyJ... または sb_publishable_...">
       </div>
-      <div style="margin-bottom:10px;">
-        <label>グループ合言葉（秘密の部屋ID：仲間と同じ文字列を設定）</label>
+      <div style="margin-bottom:9px;">
+        <label>グループ合言葉（秘密の部屋ID）</label>
         <input type="text" id="cfgGroup" placeholder="例: GUNMA-777">
       </div>
       <button class="btn btn-green" onclick="saveDbConfig()">接続設定を保存して同期</button>
     </div>
 
-    <div class="card" style="border-color: rgba(239,68,68,0.35);">
+    <!-- 管理者モード切替 -->
+    <div class="card" style="border-color:rgba(239,68,68,0.4);">
       <div class="card-title"><span style="color:#fca5a5;">🛡️ 管理者モード切替（データ登録・マスタ更新用）</span></div>
-      <p style="font-size:11px;color:var(--muted);margin:0 0 8px 0;">
-        管理者キーを入力すると、下部メニューに「🛡️ 管理（台カルテ登録・台番マスタ更新）」タブが解放されます。
-      </p>
       <div class="grid-2">
         <input type="password" id="adminSecretInput" placeholder="管理者キーを入力">
         <button id="btnAdminLogin" class="btn btn-danger" onclick="toggleAdminMode()">管理者モードを有効化</button>
@@ -524,81 +633,55 @@
     </div>
   </section>
 
-  <!-- ==================== 5. 管理者専用タブ（認証時のみ表示） ==================== -->
+  <!-- ==================== TAB 4: 管理者専用タブ ==================== -->
   <section id="tab-admin" class="tab-page">
-    <div class="card" style="border-color: rgba(239,68,68,0.45);">
-      <div class="card-title"><span style="color:#fca5a5;">📥 管理者専用：店舗公開データ（台カルテ）登録</span></div>
+    <div class="card" style="border-color:rgba(239,68,68,0.45);">
+      <div class="card-title"><span style="color:#fca5a5;">📥 店舗公開データ（台カルテ）一括＆単発登録</span></div>
       <div class="grid-2" style="margin-bottom:8px;">
         <div>
           <label>対象店舗</label>
           <select id="pubHall"></select>
         </div>
         <div>
-          <label>対象日付</label>
+          <label>対象営業日（JST）</label>
           <input type="date" id="pubDate">
         </div>
       </div>
-      <div class="grid-3" style="margin-bottom:8px;">
-        <div>
-          <label>台番号</label>
-          <input type="number" id="pubUnitNo" placeholder="964" oninput="autoFillPublicMachine()">
-        </div>
-        <div>
-          <label>機種（マスタ自動）</label>
-          <select id="pubMachine"></select>
-        </div>
-        <div>
-          <label>総回転数 (G)</label>
-          <input type="number" id="pubTotalG" placeholder="8499">
-        </div>
-      </div>
-      <div class="grid-2" style="margin-bottom:10px;">
-        <div>
-          <label>BB回数</label>
-          <input type="number" id="pubBig" placeholder="43">
-        </div>
-        <div>
-          <label>RB回数</label>
-          <input type="number" id="pubReg" placeholder="33">
-        </div>
-      </div>
-      <button class="btn btn-green" onclick="saveSinglePublicLog()">1台分の台カルテを登録</button>
 
-      <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:10px;">
-        <div class="card-title">
-          <span>⚡ スクショ解析データ一括取り込み（CSV形式）</span>
-          <span style="font-size:11px;color:var(--muted);">台番,総G,BB,RB</span>
+      <div style="margin-bottom:10px;">
+        <div class="card-title" style="margin-bottom:4px;">
+          <span>⚡ スクショ解析CSV一括インポート</span>
+          <span style="font-size:11px;color:var(--muted);">形式: 台番,総G,BB,RB</span>
         </div>
-        <textarea id="bulkCsvInput" rows="5" placeholder="961,6903,25,20&#10;962,8642,31,31&#10;963,8992,35,29&#10;964,8499,43,33"></textarea>
-        <button class="btn btn-primary" style="margin-top:8px;" onclick="saveBulkPublicLogs()">一括インポート実行</button>
+        <textarea id="bulkCsvInput" rows="6" placeholder="731,5144,20,12&#10;732,2939,13,9&#10;..."></textarea>
+        <button class="btn btn-primary" style="margin-top:7px;" onclick="saveBulkPublicLogs()">一括インポート実行（自動重複整理＆ヒートマップ更新）</button>
       </div>
+
+      <details>
+        <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px;">＋ 1台ずつ手動で登録・修正する</summary>
+        <div class="grid-3" style="margin:6px 0;">
+          <div><label>台番号</label><input type="number" id="pubUnitNo" placeholder="800" oninput="autoFillPublicMachine()"></div>
+          <div><label>機種</label><select id="pubMachine"></select></div>
+          <div><label>総回転数</label><input type="number" id="pubTotalG" placeholder="7467"></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div><label>BB回数</label><input type="number" id="pubBig" placeholder="34"></div>
+          <div><label>RB回数</label><input type="number" id="pubReg" placeholder="28"></div>
+        </div>
+        <button class="btn btn-green" onclick="saveSinglePublicLog()">1台分のデータを登録/上書き</button>
+      </details>
     </div>
 
-    <div class="card" style="border-color: rgba(239,68,68,0.45);">
-      <div class="card-title"><span style="color:#fca5a5;">🗺️ 管理者専用：公式台番マスタ一括更新（新台入替用）</span></div>
+    <div class="card" style="border-color:rgba(239,68,68,0.45);">
+      <div class="card-title"><span style="color:#fca5a5;">🗺️ 公式台番マスタ範囲更新（新台入替・配置変更用）</span></div>
       <div class="grid-2" style="margin-bottom:8px;">
-        <div>
-          <label>対象店舗</label>
-          <select id="adminHallSelect"></select>
-        </div>
-        <div>
-          <label>配置機種</label>
-          <select id="adminMachineSelect"></select>
-        </div>
+        <div><label>対象店舗</label><select id="adminHallSelect"></select></div>
+        <div><label>配置機種</label><select id="adminMachineSelect"></select></div>
       </div>
       <div class="grid-3" style="margin-bottom:8px;">
-        <div>
-          <label>開始台番</label>
-          <input type="number" id="adminStartUnit" placeholder="961">
-        </div>
-        <div>
-          <label>終了台番</label>
-          <input type="number" id="adminEndUnit" placeholder="980">
-        </div>
-        <div>
-          <label>島・位置メモ</label>
-          <input type="text" id="adminAreaNote" placeholder="ゴゴ3島">
-        </div>
+        <div><label>開始台番</label><input type="number" id="adminStartUnit" placeholder="865"></div>
+        <div><label>終了台番</label><input type="number" id="adminEndUnit" placeholder="869"></div>
+        <div><label>島・位置メモ</label><input type="text" id="adminAreaNote" placeholder="トイレ側マイV"></div>
       </div>
       <button class="btn btn-danger" onclick="adminUpdateUnitMap()">公式台番マスタを更新実行</button>
     </div>
@@ -606,187 +689,301 @@
 
 </div>
 
+<!-- 台番詳細カルテ＆メモ＆実戦引き継ぎモーダル -->
+<div class="modal-bg" id="unitModal" onclick="if(event.target===this)closeUnitModal()">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div id="modalUnitTitle" style="font-size:15px;font-weight:900;"></div>
+      <button class="btn-sub btn-xs" onclick="closeUnitModal()">閉じる</button>
+    </div>
+    <div id="modalUnitBadges" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
+      <button class="btn btn-primary" onclick="transferToPlay('zero')">🌅 朝イチ(0G)で実戦へ</button>
+      <button id="btnTransferMid" class="btn btn-amber" onclick="transferToPlay('mid')">🔄 選択日数値で途中打ちへ</button>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <label>📝 台番個別メモ（角位置・癖・並び傾向など端末保存）</label>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="modalUnitMemoInput" placeholder="例: トイレ側末尾角、特定日戻し本命">
+        <button class="btn btn-green btn-xs" style="white-space:nowrap;padding:0 12px;" onclick="saveUnitLocalMemo()">保存</button>
+      </div>
+    </div>
+
+    <div id="modalUnitStatsSummary" style="background:var(--card-sub);padding:8px 10px;border-radius:8px;font-size:12px;margin-bottom:8px;"></div>
+    <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px;">📅 日別履歴（新しい順）</div>
+    <div id="modalUnitHistoryRows" style="font-size:12px;max-height:36vh;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- ボトムナビ -->
 <nav id="bottomNav" class="bottom-nav">
-  <button class="nav-item active" onclick="switchTab('play', this)"><span class="nav-icon">🎰</span>実戦</button>
-  <button class="nav-item" onclick="switchTab('detail', this)"><span class="nav-icon">📊</span>推測詳細</button>
-  <button class="nav-item" onclick="switchTab('halls', this)"><span class="nav-icon">🏯</span>店舗情報</button>
-  <button class="nav-item" onclick="switchTab('settings', this)"><span class="nav-icon">⚙️</span>収支/設定</button>
-  <button class="nav-item admin-tab" onclick="switchTab('admin', this)"><span class="nav-icon">🛡️</span>管理</button>
+  <button class="nav-item active" data-tab="analyze" onclick="switchTab('analyze', this)"><span class="nav-icon">📊</span>分析・狙い台</button>
+  <button class="nav-item" data-tab="play" onclick="switchTab('play', this)"><span class="nav-icon">🎰</span>実戦推測</button>
+  <button class="nav-item" data-tab="settings" onclick="switchTab('settings', this)"><span class="nav-icon">⚙️</span>収支・機種設定</button>
+  <button class="nav-item admin-tab" data-tab="admin" onclick="switchTab('admin', this)"><span class="nav-icon">🛡️</span>管理</button>
 </nav>
 
 <script>
-// ==========================================
-// 0. デフォルトSupabase接続設定 ＆ JST日付ユーティリティ
-// ==========================================
-const DEFAULT_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
-const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA';
-const SESSION_STORAGE_KEY = 'jug_active_session_v86';
-
-function getJstTodayStr() {
-  try {
-    const parts = new Intl.DateTimeFormat('ja-JP', {
-      timeZone: 'Asia/Tokyo',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).formatToParts(new Date());
-    const y = parts.find(p => p.type === 'year').value;
-    const m = parts.find(p => p.type === 'month').value;
-    const d = parts.find(p => p.type === 'day').value;
-    return `${y}-${m}-${d}`;
-  } catch (e) {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
+// =========================================================
+// 1. JST日付ユーティリティ（UTC日付ズレ防止）
+// =========================================================
+function getJstDateStr(d = new Date()) {
+  const jst = new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000);
+  const y = jst.getFullYear();
+  const m = String(jst.getMonth() + 1).padStart(2, '0');
+  const day = String(jst.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
-// ==========================================
-// 1. 群馬厳選10店舗マスタ
-// ==========================================
+function parseDateInfo(dateStr, hall) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const wdNames = ['日', '月', '火', '水', '木', '金', '土'];
+  const wd = dt.getDay();
+  const lastDigit = d % 10;
+  const is5 = lastDigit === 5;
+  const is7 = lastDigit === 7;
+  const is39 = (lastDigit === 3 || lastDigit === 9);
+  const isWeekend = (wd === 0 || wd === 6);
+
+  let isHallEvent = false;
+  const evText = (hall && hall.eventDays) || '';
+  if (evText.includes('7のつく日') && is7) isHallEvent = true;
+  if (evText.includes('5のつく日') && is5) isHallEvent = true;
+  if (evText.includes('3・9') && is39) isHallEvent = true;
+  if (evText.includes('22日') && d === 22) isHallEvent = true;
+  if (evText.includes('27日') && d === 27) isHallEvent = true;
+
+  let mark = '';
+  if (is7) mark = '⑦';
+  else if (is5) mark = '⑤';
+  else if (lastDigit === 3) mark = '③';
+  else if (lastDigit === 9) mark = '⑨';
+
+  return { y, m, d, wd, wdStr: wdNames[wd], lastDigit, is5, is7, is39, isWeekend, isHallEvent, mark };
+}
+
+// =========================================================
+// 2. 群馬厳選10店舗マスタ
+// =========================================================
 const GUNMA_HALLS = [
-  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 5.56, eventDays: '7のつく日・27日', note: '大型旗艦店。4桁台番あり。ゴゴ3やマイVI・マイVの多台数並びが狙い目。' },
-  { id: 'dstation_maebashi_otone', area: '前橋', name: "Super D'station前橋大利根店", rate: 5.56, eventDays: '3・9のつく日', note: 'P-WORLDスマフロ対応。前橋インター対抗の有力店。' },
-  { id: 'dstation_takasaki', area: '高崎', name: "Super D'station高崎本店", rate: 5.56, eventDays: '3・9のつく日・22日', note: 'ジャグラー114台設置。右上上壁マイV(994〜1003)や中央アイランドマイVIが主力。' },
-  { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.56, eventDays: '3・9のつく日', note: '5.56枚交換。Dステ高崎本店との3・9のつく日競合が熱い。' },
-  { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 5.56, eventDays: '7のつく日', note: '高崎南部のマルハン拠点。7のつく日のジャグラーベース重視。' },
-  { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎三室町エリア。八斗島店との2店舗体制で3・9のつく日が軸。' },
+  { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 5.56, eventDays: '7のつく日・5のつく日', note: '角台優遇・マイV(865〜869)起点の機種またぎ塊・通常日の隣スライドが顕著。' },
+  { id: 'dstation_ota', area: '太田', name: "Super D'station太田店", rate: 5.56, eventDays: '3・9のつく日', note: '46枚スロ473台。入口付近にジャグラー6列島配置。' },
+  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 5.56, eventDays: '7のつく日・27日', note: '大型旗艦店。主力ジャグラーの多台数並びが狙い目。' },
+  { id: 'dstation_maebashi_otone', area: '前橋', name: "Super D'station前橋大利根店", rate: 5.56, eventDays: '3・9のつく日', note: '前橋インター対抗の有力店。' },
+  { id: 'dstation_takasaki', area: '高崎', name: "Super D'station高崎本店", rate: 5.56, eventDays: '3・9のつく日・22日', note: '高崎エリアのDステ旗艦店。' },
+  { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.56, eventDays: '3・9のつく日', note: 'Dステ高崎本店との3・9競合店。' },
+  { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 5.56, eventDays: '7のつく日', note: '高崎南部のマルハン拠点。7のつく日のベース重視。' },
+  { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎エリアの3・9主力店。' },
   { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.56, eventDays: '3・9のつく日', note: '伊勢崎南部の3・9主力店。' },
-  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 5.56, eventDays: '7のつく日', note: 'ジャグラー131台。右下円形島のマイVI(745〜759)と左下壁列ゴゴ3(962〜981)が看板。' },
-  { id: 'dstation_ota', area: '太田', name: "Super D'station太田店", rate: 5.56, eventDays: '3・9のつく日', note: '46枚スロ473台。左下入口付近にジャグラー6列島（マイV/VI・ネオアイム・ゴゴ3等）。' },
-  { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 5.56, eventDays: '7のつく日・5のつく日', note: 'トイレ側860〜871番台にマイジャグVI/V、通路側820〜827にマイVI配置。' }
+  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 5.56, eventDays: '7のつく日', note: '伊勢崎エリアの大型マルハン。7のつく日注目。' }
 ];
 
-// ==========================================
-// 2. 機種スペック解析マスタ（4〜6段階設定対応・存在しない設定は null）
-//    cherry は「非重複チェリー（または氷）」として重複ボーナスと排反定義
-// ==========================================
-const MACHINES = {
+// =========================================================
+// 3. 機種別スペック＆初期判別プリセットマスタ（可変保存対応）
+// =========================================================
+const DEFAULT_MACHINES = {
   my5: {
-    name: 'マイジャグラーV',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '非ペカ時のみタップ' },
-    big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
-    reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
-    chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1260.3],
-    chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
-    grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
-    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6],
-    cherryReliability: 0.35
+    name: 'マイジャグラーV', short: 'マイV', bigCoins: 240, regCoins: 96,
+    hint: '単独RBとぶどうの設定差が大。中段チェリー等の確定BIGは除外推奨。',
+    defaults: { useGrape: true, useCherry: true, splitReg: true, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg:       [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    soloBig:   [383.3, 378.8, 372.4, 354.2, 332.7, 315.1],
+    cherryBig: [951.0, 954.0, 936.2, 897.8, 862.3, 840.2],
+    soloReg:   [655.4, 595.8, 496.5, 404.5, 390.1, 327.7],
+    cherryReg: [1092.3, 1092.3, 1040.3, 1024.0, 862.3, 762.0],
+    grape:     [5.90, 5.85, 5.80, 5.78, 5.76, 5.66],
+    cherry:    [38.1, 38.1, 36.8, 35.6, 35.6, 35.6],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.0, 98.0, 99.9, 102.8, 105.3, 109.4]
   },
   my6: {
-    name: 'マイジャグラーVI',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '非ペカ時のみタップ' },
-    big:    [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
-    reg:    [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
-    chBig:  [1424.7, 1424.7, 1394.4, 1365.3, 1310.7, 1260.3],
-    chReg:  [1260.3, 1213.6, 1024.0, 862.3,  819.2,  668.7],
-    grape:  [5.90,  5.85,  5.80,  5.78,  5.76,  5.66],
-    cherry: [38.1,  38.1,  36.8,  35.6,  35.6,  35.6],
-    cherryReliability: 0.35
+    name: 'マイジャグラーVI', short: 'マイVI', bigCoins: 240, regCoins: 96,
+    hint: '単独RB・ぶどう軸。解析値更新時は「機種設定」から分母を微調整可能。',
+    defaults: { useGrape: true, useCherry: true, splitReg: true, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [273.1, 270.8, 266.4, 254.0, 240.1, 229.1],
+    reg:       [409.6, 385.5, 336.1, 290.0, 268.6, 229.1],
+    soloBig:   [383.3, 378.8, 372.4, 354.2, 332.7, 315.1],
+    cherryBig: [951.0, 954.0, 936.2, 897.8, 862.3, 840.2],
+    soloReg:   [655.4, 595.8, 496.5, 404.5, 390.1, 327.7],
+    cherryReg: [1092.3, 1092.3, 1040.3, 1024.0, 862.3, 762.0],
+    grape:     [5.90, 5.85, 5.80, 5.78, 5.76, 5.66],
+    cherry:    [38.1, 38.1, 36.8, 35.6, 35.6, 35.6],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.0, 98.0, 99.9, 102.8, 105.3, 109.4]
   },
   gogo3: {
-    name: 'Sゴーゴージャグラー3KA',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '非ペカ時のみタップ' },
-    big:    [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
-    reg:    [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
-    chBig:  [1456.4, 1456.4, 1424.7, 1394.4, 1337.5, 1260.3],
-    chReg:  [1170.3, 1092.3, 993.0,  862.3,  780.2,  728.2],
-    grape:  [6.25,  6.20,  6.15,  6.07,  6.00,  5.92],
-    cherry: [36.4,  36.2,  35.8,  35.4,  34.9,  34.5],
-    cherryReliability: 0.35
+    name: 'Sゴーゴージャグラー3KA', short: 'ゴゴ3', bigCoins: 240, regCoins: 96,
+    hint: '完全後告知のため標準は総BB/総RB＋ぶどう＋チェリー。見抜ける場合のみ分離ON。',
+    defaults: { useGrape: true, useCherry: true, splitReg: false, splitBig: false, excludeSpecial: false, useBellPiero: false },
+    big:       [259.0, 258.0, 257.0, 254.0, 247.3, 234.9],
+    reg:       [354.2, 332.7, 306.2, 268.6, 247.3, 234.9],
+    soloBig:   [358.1, 356.2, 354.2, 350.5, 341.3, 324.4],
+    cherryBig: [936.2, 936.2, 936.2, 923.0, 897.8, 851.1],
+    soloReg:   [504.1, 474.9, 436.9, 381.0, 348.6, 331.0],
+    cherryReg: [1191.6, 1110.8, 1024.0, 910.2, 851.1, 809.1],
+    grape:     [6.25, 6.20, 6.15, 6.07, 6.00, 5.92],
+    cherry:    [36.4, 36.2, 35.8, 35.4, 34.9, 34.5],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.2, 98.2, 99.4, 101.6, 103.8, 106.5]
   },
   neo_im: {
-    name: 'ネオアイムジャグラーEX',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
-    big:    [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
-    reg:    [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
-    chBig:  [1092.3, 1092.3, 1092.3, 1024.0, 1024.0, 993.0],
-    chReg:  [1489.5, 1310.7, 1057.0, 993.0,  780.2,  780.2],
-    grape:  [6.02,  6.02,  6.02,  6.02,  6.02,  5.78],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
-    cherryReliability: 0.35
+    name: 'ネオアイムジャグラーEX', short: 'ネオアイム', bigCoins: 252, regCoins: 96,
+    hint: 'RB確率が主軸。ぶどうは設定6のみ優遇（設定5狙い時はぶどうOFF比較も有効）。チェリー差なし。',
+    defaults: { useGrape: true, useCherry: false, splitReg: true, splitBig: false, excludeSpecial: false, useBellPiero: false },
+    big:       [273.1, 269.7, 269.7, 259.0, 259.0, 255.0],
+    reg:       [439.8, 399.6, 331.0, 315.1, 255.0, 255.0],
+    soloBig:   [381.0, 376.6, 376.6, 362.1, 362.1, 356.2],
+    cherryBig: [963.8, 951.0, 951.0, 910.2, 910.2, 897.8],
+    soloReg:   [630.2, 574.9, 474.9, 448.9, 364.1, 364.1],
+    cherryReg: [1456.4, 1310.7, 1092.3, 1057.0, 851.1, 851.1],
+    grape:     [6.02, 6.02, 6.02, 6.02, 6.02, 5.78],
+    cherry:    [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.0, 98.0, 99.5, 101.1, 103.3, 105.5]
   },
   funky2: {
-    name: 'ファンキージャグラー2',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
-    big:    [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
-    reg:    [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
-    chBig:  [1365.3, 1337.5, 1310.7, 1285.0, 1236.5, 1170.3],
-    chReg:  [1456.4, 1365.3, 1213.6, 1092.3, 1024.0, 910.2],
-    grape:  [5.94,  5.92,  5.88,  5.83,  5.76,  5.67],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
-    cherryReliability: 0.35
+    name: 'ファンキージャグラー2', short: 'ファンキー2', bigCoins: 240, regCoins: 96,
+    hint: '単独RB・BIGの双方に設定差。非重複チェリーは共通のため標準OFF。',
+    defaults: { useGrape: true, useCherry: false, splitReg: true, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [266.4, 259.0, 256.0, 249.2, 240.1, 219.9],
+    reg:       [439.8, 407.1, 366.1, 322.8, 299.3, 262.1],
+    soloBig:   [399.6, 385.5, 381.0, 370.3, 354.2, 321.3],
+    cherryBig: [799.2, 789.6, 780.2, 762.0, 744.7, 697.2],
+    soloReg:   [630.2, 585.1, 520.1, 455.1, 420.1, 364.1],
+    cherryReg: [1456.4, 1337.5, 1236.5, 1110.8, 1040.3, 936.2],
+    grape:     [5.94, 5.92, 5.88, 5.83, 5.76, 5.67],
+    cherry:    [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.0, 98.5, 99.8, 102.0, 104.3, 109.0]
   },
   happy3: {
-    name: 'ハッピージャグラーV Ⅲ',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
-    big:    [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
-    reg:    [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
-    chBig:  [1456.4, 1424.7, 1365.3, 1310.7, 1236.5, 1170.3],
-    chReg:  [1365.3, 1236.5, 1110.8, 993.0,  885.6,  819.2],
-    grape:  [6.04,  6.01,  5.98,  5.84,  5.81,  5.79],
-    cherry: [57.5,  57.5,  57.5,  57.5,  57.5,  57.5],
-    cherryReliability: 0.35
+    name: 'ハッピージャグラーV Ⅲ', short: 'ハッピーV3', bigCoins: 240, regCoins: 96,
+    hint: '設定4以上のぶどう優遇が特徴。中押し時は単独/重複分離やチェリーONに対応。',
+    defaults: { useGrape: true, useCherry: false, splitReg: false, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [273.1, 270.8, 263.2, 254.0, 239.2, 226.0],
+    reg:       [397.2, 362.1, 332.7, 300.6, 273.1, 256.0],
+    soloBig:   [390.1, 385.5, 374.5, 360.1, 337.8, 318.1],
+    cherryBig: [910.2, 910.2, 885.6, 862.3, 819.2, 780.2],
+    soloReg:   [574.9, 520.1, 474.9, 431.2, 390.1, 364.1],
+    cherryReg: [1285.0, 1191.6, 1110.8, 993.0, 910.2, 862.3],
+    grape:     [6.04, 6.01, 5.98, 5.84, 5.81, 5.79],
+    cherry:    [57.5, 57.2, 56.8, 56.2, 55.8, 55.4],
+    bellPiero: [655.4, 655.4, 655.4, 655.4, 655.4, 655.4],
+    payout:    [97.0, 98.1, 99.7, 102.9, 105.8, 108.4]
   },
   girls_ss: {
-    name: 'ジャグラーガールズSS',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
-    big:    [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
-    reg:    [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
-    chBig:  [1394.4, 1365.3, 1310.7, 1260.3, 1213.6, 1149.8],
-    chReg:  [1260.3, 1170.3, 1057.0, 936.2,  885.6,  819.2],
-    grape:  [5.98,  5.95,  5.92,  5.88,  5.83,  5.75],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
-    cherryReliability: 0.35
+    name: 'ジャグラーガールズSS', short: 'ガールズSS', bigCoins: 240, regCoins: 96,
+    hint: 'RB・合算とぶどうの総合判別。チェリー確率は共通のため標準OFF。',
+    defaults: { useGrape: true, useCherry: false, splitReg: false, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [273.1, 270.8, 260.1, 250.1, 243.6, 226.0],
+    reg:       [381.0, 350.5, 316.6, 281.3, 270.8, 252.1],
+    soloBig:   [381.0, 376.6, 362.1, 348.6, 339.6, 315.1],
+    cherryBig: [963.8, 963.8, 923.0, 885.6, 862.3, 799.2],
+    soloReg:   [546.1, 496.5, 448.9, 399.6, 385.5, 356.2],
+    cherryReg: [1260.3, 1191.6, 1074.4, 950.0, 910.2, 862.3],
+    grape:     [5.98, 5.95, 5.92, 5.88, 5.83, 5.75],
+    cherry:    [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.0, 98.2, 99.8, 102.3, 104.5, 107.5]
   },
   mr_jug: {
-    name: 'ミスタージャグラー',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
-    big:    [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
-    reg:    [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
-    chBig:  [1394.4, 1365.3, 1310.7, 1260.3, 1213.6, 1170.3],
-    chReg:  [1236.5, 1170.3, 1092.3, 963.8,  840.2,  780.2],
-    grape:  [6.29,  6.22,  6.15,  6.09,  6.02,  5.96],
-    cherry: [37.2,  37.2,  37.2,  37.2,  37.2,  37.2],
-    cherryReliability: 0.35
+    name: 'ミスタージャグラー', short: 'ミスター', bigCoins: 240, regCoins: 96,
+    hint: 'RBとぶどう段階差が軸。中押し実戦時は単独/重複分離やピエロ/ベルONも活用可。',
+    defaults: { useGrape: true, useCherry: false, splitReg: false, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [268.6, 267.5, 260.1, 249.2, 240.9, 237.4],
+    reg:       [374.5, 354.2, 331.0, 291.3, 257.0, 237.4],
+    soloBig:   [381.0, 378.8, 368.2, 352.3, 339.6, 334.4],
+    cherryBig: [910.2, 910.2, 885.6, 851.1, 829.6, 819.2],
+    soloReg:   [537.2, 504.1, 468.1, 409.6, 360.1, 331.0],
+    cherryReg: [1236.5, 1191.6, 1130.0, 1008.2, 897.8, 840.2],
+    grape:     [6.29, 6.22, 6.15, 6.09, 6.02, 5.96],
+    cherry:    [37.5, 37.4, 37.2, 37.0, 36.8, 36.6],
+    bellPiero: [512.0, 504.1, 496.5, 489.1, 481.9, 474.9],
+    payout:    [97.0, 98.0, 99.6, 102.4, 105.2, 107.3]
   },
   ultra_miracle: {
-    name: 'ウルトラミラクルジャグラー',
-    labels: { chBig: '🍒 重複 BIG', chReg: '🍒 重複 REG', grape: '🍇 ぶどう', cherry: '🍒 非重複チェリー', cherrySub: '全設定共通(参考記録)' },
-    big:    [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
-    reg:    [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
-    chBig:  [1365.3, 1310.7, 1285.0, 1213.6, 1149.8, 1057.0],
-    chReg:  [1394.4, 1310.7, 1149.8, 1057.0, 963.8,  885.6],
-    grape:  [5.93,  5.91,  5.88,  5.83,  5.77,  5.68],
-    cherry: [35.6,  35.6,  35.6,  35.6,  35.6,  35.6],
-    cherryReliability: 0.35
+    name: 'ウルトラミラクルジャグラー', short: 'ウルミラ', bigCoins: 240, regCoins: 96,
+    hint: 'BIG確率の伸びも大きいタイプ。確定役BIGを引いた場合は除外ボタンでノイズ防止。',
+    defaults: { useGrape: true, useCherry: false, splitReg: false, splitBig: false, excludeSpecial: true, useBellPiero: false },
+    big:       [267.5, 261.1, 256.0, 242.7, 233.2, 216.3],
+    reg:       [425.6, 402.1, 350.5, 322.8, 297.9, 277.7],
+    soloBig:   [376.6, 368.2, 360.1, 341.3, 327.7, 303.4],
+    cherryBig: [923.0, 897.8, 885.6, 840.2, 809.1, 753.3],
+    soloReg:   [606.8, 565.0, 496.5, 455.1, 420.1, 390.1],
+    cherryReg: [1424.7, 1394.4, 1191.6, 1110.8, 1024.0, 963.8],
+    grape:     [5.93, 5.91, 5.88, 5.83, 5.77, 5.68],
+    cherry:    [35.6, 35.6, 35.6, 35.6, 35.6, 35.6],
+    bellPiero: [546.1, 546.1, 546.1, 546.1, 546.1, 546.1],
+    payout:    [97.0, 98.1, 99.8, 102.1, 104.5, 108.1]
   },
   hanabi_bt: {
-    name: '新ハナビ（4段階: 1・2・5・6）',
-    labels: { chBig: '🎯 特定重複 BIG', chReg: '🍒 チェリーB重複RB', grape: '🔔 風鈴(合算)', cherry: '🧊 氷(合算)', cherrySub: '取りこぼし注意' },
-    big:    [277.7, 275.4, null, null, 264.3, 259.0],
-    reg:    [385.5, 368.2, null, null, 309.1, 287.4],
-    chBig:  [1424.7, 1394.4, null, null, 1285.0, 1213.6],
-    chReg:  [2520.6, 2184.5, null, null, 1560.4, 1365.3],
-    grape:  [7.67,  7.35,  null, null, 7.61,  7.26],
-    cherry: [50.4,  47.6,  null, null, 50.1,  46.5],
-    cherryReliability: 0.50
+    name: '新ハナビ / BT技術介入機', short: 'BT/ハナビ', bigCoins: 202, regCoins: 104,
+    hint: '技術介入・小役並行カウント用プリセット。',
+    defaults: { useGrape: true, useCherry: true, splitReg: false, splitBig: false, excludeSpecial: false, useBellPiero: false },
+    big:       [277.7, 275.4, 273.1, 268.6, 264.3, 259.0],
+    reg:       [385.5, 368.2, 344.9, 327.7, 309.1, 287.4],
+    soloBig:   [390.0, 386.0, 382.0, 375.0, 369.0, 362.0],
+    cherryBig: [965.0, 960.0, 956.0, 947.0, 933.0, 912.0],
+    soloReg:   [550.0, 525.0, 492.0, 468.0, 441.0, 410.0],
+    cherryReg: [1288.0, 1232.0, 1154.0, 1094.0, 1033.0, 961.0],
+    grape:     [7.60, 7.50, 7.40, 7.30, 7.20, 7.10],
+    cherry:    [16.5, 16.3, 16.0, 15.8, 15.5, 15.2],
+    bellPiero: [500.0, 500.0, 500.0, 500.0, 500.0, 500.0],
+    payout:    [100.0, 102.0, 103.0, 104.5, 106.5, 109.0]
   }
 };
 
-// ==========================================
-// 3. アプリ状態・自動セッション保護・権限管理
-// ==========================================
+const FACTOR_DEFS = [
+  { key: 'useGrape', label: '🍇 ぶどう' },
+  { key: 'useCherry', label: '🍒 非重複チェリー' },
+  { key: 'splitReg', label: '🅱️ REG単独/重複' },
+  { key: 'splitBig', label: '7️⃣ BIG単独/重複' },
+  { key: 'excludeSpecial', label: '✨ 確定役(推測除外)' },
+  { key: 'useBellPiero', label: '🔔 ベル/ピエロ' }
+];
+
+const PRIOR_WEIGHTS = {
+  flat:   [1, 1, 1, 1, 1, 1],
+  target: [14, 14, 18, 20, 19, 15],
+  event:  [22, 20, 20, 16, 13, 9],
+  normal: [38, 26, 18, 10, 5, 3]
+};
+
+let MACHINES = JSON.parse(JSON.stringify(DEFAULT_MACHINES));
+
+function loadCustomMachines() {
+  try {
+    const raw = localStorage.getItem('jug_v9_machine_custom');
+    if (!raw) return;
+    const custom = JSON.parse(raw);
+    Object.keys(custom).forEach(k => {
+      if (MACHINES[k]) {
+        MACHINES[k] = Object.assign({}, MACHINES[k], custom[k]);
+        if (custom[k].defaults) {
+          MACHINES[k].defaults = Object.assign({}, DEFAULT_MACHINES[k].defaults, custom[k].defaults);
+        }
+      }
+    });
+  } catch (e) { console.warn(e); }
+}
+
+// =========================================================
+// 4. グローバル状態・ストレージ管理
+// =========================================================
 let sbClient = null;
-let playMode = 'zero';
-let useOverlapEst = true;
 let isAdmin = false;
-let isRestoringSession = false;
-let counts = { big: 0, reg: 0, chBig: 0, chReg: 0, grape: 0, cherry: 0 };
-let savedSessionMeta = { logId: null, hallId: '', unitNo: 0, playDate: '' };
-let cachedUnitMap = {};
+let cachedUnitMap = {};       // key: `${hall_id}:${unit_no}`
+let hallLogsCache = {};       // hall_id -> deduped array of public_unit_logs
+let hmDisplayMode = 'rb_comb';
+let hmEmphasizeHighG = false;
+let nextTargetMode = 'event';
+let priorMode = 'flat';
+let modalContext = null;      // { hallId, unitNo, machineCode, selectedDate }
+let isSavingPlayLog = false;
 
 let deviceUserId = localStorage.getItem('jug_user_id');
 if (!deviceUserId) {
@@ -794,12 +991,94 @@ if (!deviceUserId) {
   localStorage.setItem('jug_user_id', deviceUserId);
 }
 
+function createEmptyPlaySlot(hallId = 'maruhan_ota_shindocho', machineCode = 'my5') {
+  const m = MACHINES[machineCode] || MACHINES.my5;
+  return {
+    id: 'sl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    hallId,
+    unitNo: '',
+    machineCode,
+    playDate: getJstDateStr(),
+    playMode: 'zero',
+    startG: 0,
+    startBig: 0,
+    startReg: 0,
+    currentG: 0,
+    investYen: 0,
+    recoverCoins: 0,
+    toggles: Object.assign({}, m.defaults),
+    counts: {
+      bigUnsplit: 0, soloBig: 0, cherryBig: 0, specialBig: 0,
+      regUnsplit: 0, soloReg: 0, cherryReg: 0,
+      grape: 0, cherry: 0, bellPiero: 0
+    },
+    undoStack: []
+  };
+}
+
+let playState = {
+  activeIdx: 0,
+  priorMode: 'flat',
+  slots: [createEmptyPlaySlot()]
+};
+
+function savePlayState() {
+  try {
+    playState.priorMode = priorMode;
+    localStorage.setItem('jug_v9_play_state', JSON.stringify(playState));
+  } catch (e) {}
+}
+
+function loadPlayState() {
+  try {
+    const raw = localStorage.getItem('jug_v9_play_state');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.slots) && parsed.slots.length > 0) {
+      playState = parsed;
+      priorMode = parsed.priorMode || 'flat';
+      playState.slots.forEach(s => {
+        const m = MACHINES[s.machineCode] || MACHINES.my5;
+        s.toggles = Object.assign({}, m.defaults, s.toggles || {});
+        s.counts = Object.assign({
+          bigUnsplit: 0, soloBig: 0, cherryBig: 0, specialBig: 0,
+          regUnsplit: 0, soloReg: 0, cherryReg: 0,
+          grape: 0, cherry: 0, bellPiero: 0
+        }, s.counts || {});
+        s.undoStack = s.undoStack || [];
+        if (!s.playDate) s.playDate = getJstDateStr();
+      });
+    }
+  } catch (e) {}
+}
+
+function curSlot() {
+  if (playState.activeIdx >= playState.slots.length) playState.activeIdx = 0;
+  return playState.slots[playState.activeIdx];
+}
+
+function getUnitLocalMemo(hallId, unitNo) {
+  try {
+    const all = JSON.parse(localStorage.getItem('jug_v9_unit_memos') || '{}');
+    return all[`${hallId}:${unitNo}`] || '';
+  } catch (e) { return ''; }
+}
+
+function setUnitLocalMemo(hallId, unitNo, text) {
+  try {
+    const all = JSON.parse(localStorage.getItem('jug_v9_unit_memos') || '{}');
+    if (text) all[`${hallId}:${unitNo}`] = text;
+    else delete all[`${hallId}:${unitNo}`];
+    localStorage.setItem('jug_v9_unit_memos', JSON.stringify(all));
+  } catch (e) {}
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.style.display = 'block';
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
 }
 
 function getGroupCode() {
@@ -807,109 +1086,1508 @@ function getGroupCode() {
 }
 
 function getAdminSecret() {
-  return (sessionStorage.getItem('jug_admin_secret') || '').trim();
+  return (localStorage.getItem('jug_admin_secret') || sessionStorage.getItem('jug_admin_secret') || '').trim();
 }
 
-function persistActiveSession() {
-  if (isRestoringSession) return;
-  const sessionObj = {
-    hallId: document.getElementById('playHall').value,
-    unitNo: document.getElementById('playUnitNo').value,
-    machineCode: document.getElementById('playMachine').value,
-    playMode,
-    useOverlapEst,
-    startG: document.getElementById('startG').value,
-    startBig: document.getElementById('startBig').value,
-    startReg: document.getElementById('startReg').value,
-    currentG: document.getElementById('currentG').value,
-    investYen: document.getElementById('investYen').value,
-    recoverCoins: document.getElementById('recoverCoins').value,
-    counts,
-    savedSessionMeta,
-    updatedAt: Date.now()
+// =========================================================
+// 5. 機種別理論差枚数 ＆ 排反・区間完全分離ベイズ推測エンジン
+// =========================================================
+function calcEstDiffCoins(machineCode, totalG, big, reg) {
+  const m = MACHINES[machineCode] || MACHINES.my5;
+  if (!totalG || totalG <= 0) return 0;
+  // 設定3の機械割とボーナス期待枚数から機種固有の通常ベース消費枚数/Gを算出
+  const s3BonusPerG = (m.bigCoins / m.big[2]) + (m.regCoins / m.reg[2]);
+  const s3NetPerG = 3 * ((m.payout[2] - 100) / 100);
+  const baseDrainPerG = s3BonusPerG - s3NetPerG;
+  return Math.round((big * m.bigCoins) + (reg * m.regCoins) - (totalG * baseDrainPerG));
+}
+
+function logSafe(p) {
+  return Math.log(Math.max(1e-12, p));
+}
+
+/**
+ * 公開履歴データ（総G, BB, RBのみ）からの多項分布ベイズ推測
+ */
+function calcPublicBayesian(machineCode, totalG, big, reg, priorArr = PRIOR_WEIGHTS.flat) {
+  const m = MACHINES[machineCode] || MACHINES.my5;
+  if (!totalG || totalG <= 0) {
+    return { probs: [16.7, 16.7, 16.7, 16.7, 16.6, 16.6], best: 1, highProb: 33.2, prob456: 50.0, expectedSetting: 3.5, expPayout: 100.0 };
+  }
+  const blank = Math.max(0, totalG - big - reg);
+  const lls = [];
+  for (let s = 0; s < 6; s++) {
+    const pB = 1 / m.big[s];
+    const pR = 1 / m.reg[s];
+    const pRest = Math.max(1e-9, 1 - pB - pR);
+    const ll = Math.log(priorArr[s]) + big * logSafe(pB) + reg * logSafe(pR) + blank * logSafe(pRest);
+    lls.push(ll);
+  }
+  return finalizePosterior(lls, m);
+}
+
+/**
+ * 実戦用：前任区間と個人区間（可変トグル連動・排反多項分布・確定役ノイズ除外）の完全分離ベイズ推測
+ */
+function calcPlayBayesian(slot, priorKey = 'flat') {
+  const m = MACHINES[slot.machineCode] || MACHINES.my5;
+  const priorArr = PRIOR_WEIGHTS[priorKey] || PRIOR_WEIGHTS.flat;
+  const c = slot.counts;
+  const tg = slot.toggles;
+
+  const prevG = slot.playMode === 'mid' ? Math.max(0, Number(slot.startG) || 0) : 0;
+  const prevB = slot.playMode === 'mid' ? Math.max(0, Number(slot.startBig) || 0) : 0;
+  const prevR = slot.playMode === 'mid' ? Math.max(0, Number(slot.startReg) || 0) : 0;
+  const curG = Math.max(0, Number(slot.currentG) || 0);
+  const myG = Math.max(0, curG - prevG);
+
+  // 確定役BIG除外ON時は設定差のない特殊フラグ回転分を推測分母から除外
+  const specialExcluded = tg.excludeSpecial ? (c.specialBig || 0) : 0;
+  const myEffG = Math.max(0, myG - specialExcluded);
+
+  const lls = [];
+  for (let s = 0; s < 6; s++) {
+    let ll = Math.log(priorArr[s]);
+
+    // 区間1：前任者区間（総G・合算BB・合算RBの3排反事象）
+    if (prevG > 0) {
+      const pB = 1 / m.big[s];
+      const pR = 1 / m.reg[s];
+      const pRestPrev = Math.max(1e-9, 1 - pB - pR);
+      const prevBlank = Math.max(0, prevG - prevB - prevR);
+      ll += prevB * logSafe(pB) + prevR * logSafe(pR) + prevBlank * logSafe(pRestPrev);
+    }
+
+    // 区間2：個人実戦区間（有効な判別項目すべてを排反カテゴリとして多項分布評価）
+    if (myEffG > 0) {
+      let sumP = 0;
+      let sumCnt = 0;
+
+      // BIG評価（分離中にカウントされた分と非分離中にカウントされた分をそれぞれ正確に評価）
+      const hasSplitBigCounts = (c.soloBig > 0 || c.cherryBig > 0);
+      if (tg.splitBig || hasSplitBigCounts) {
+        if (c.bigUnsplit > 0) {
+          const pBU = 1 / m.big[s];
+          ll += c.bigUnsplit * logSafe(pBU);
+          sumP += pBU; sumCnt += c.bigUnsplit;
+        } else {
+          const pSB = 1 / m.soloBig[s];
+          const pCB = 1 / m.cherryBig[s];
+          ll += c.soloBig * logSafe(pSB) + c.cherryBig * logSafe(pCB);
+          sumP += pSB + pCB;
+          sumCnt += c.soloBig + c.cherryBig;
+        }
+      } else {
+        const myNormalBig = c.bigUnsplit + (tg.excludeSpecial ? 0 : c.specialBig);
+        const pB = 1 / m.big[s];
+        ll += myNormalBig * logSafe(pB);
+        sumP += pB; sumCnt += myNormalBig;
+      }
+
+      // 両方混在時（途中でsplitBig切替かつunsplitとsplit両方あるケース）の追加補正
+      if ((tg.splitBig || hasSplitBigCounts) && c.bigUnsplit > 0 && (c.soloBig + c.cherryBig) > 0) {
+        // 上の分岐でbigUnsplitのみ加算されているため、合算として統合評価し二重確率減算を防止
+        ll -= c.bigUnsplit * logSafe(1 / m.big[s]);
+        sumP -= (1 / m.big[s]); sumCnt -= c.bigUnsplit;
+        const totMyB = c.bigUnsplit + c.soloBig + c.cherryBig;
+        const pB = 1 / m.big[s];
+        ll += totMyB * logSafe(pB);
+        sumP += pB; sumCnt += totMyB;
+      }
+
+      // REG評価
+      const hasSplitRegCounts = (c.soloReg > 0 || c.cherryReg > 0);
+      if ((tg.splitReg || hasSplitRegCounts) && c.regUnsplit === 0) {
+        const pSR = 1 / m.soloReg[s];
+        const pCR = 1 / m.cherryReg[s];
+        ll += c.soloReg * logSafe(pSR) + c.cherryReg * logSafe(pCR);
+        sumP += pSR + pCR;
+        sumCnt += c.soloReg + c.cherryReg;
+      } else {
+        const totMyR = c.regUnsplit + c.soloReg + c.cherryReg;
+        const pR = 1 / m.reg[s];
+        ll += totMyR * logSafe(pR);
+        sumP += pR;
+        sumCnt += totMyR;
+      }
+
+      // 小役評価
+      if (tg.useGrape) {
+        const pG = 1 / m.grape[s];
+        ll += c.grape * logSafe(pG);
+        sumP += pG; sumCnt += c.grape;
+      }
+      if (tg.useCherry) {
+        const pC = 1 / m.cherry[s];
+        ll += c.cherry * logSafe(pC);
+        sumP += pC; sumCnt += c.cherry;
+      }
+      if (tg.useBellPiero) {
+        const pBP = 1 / m.bellPiero[s];
+        ll += c.bellPiero * logSafe(pBP);
+        sumP += pBP; sumCnt += c.bellPiero;
+      }
+
+      const restCnt = Math.max(0, myEffG - sumCnt);
+      const pRest = Math.max(1e-9, 1 - sumP);
+      ll += restCnt * logSafe(pRest);
+    }
+
+    lls.push(ll);
+  }
+  return finalizePosterior(lls, m);
+}
+
+function finalizePosterior(lls, m) {
+  const maxLL = Math.max(...lls);
+  const weights = lls.map(ll => Math.exp(ll - maxLL));
+  const sumW = weights.reduce((a, b) => a + b, 0);
+  const probs = weights.map(w => (w / sumW) * 100);
+
+  let bestIdx = 0;
+  let expectedSetting = 0;
+  let expPayout = 0;
+  probs.forEach((p, idx) => {
+    if (p > probs[bestIdx]) bestIdx = idx;
+    expectedSetting += (idx + 1) * (p / 100);
+    expPayout += (m.payout[idx] || 100) * (p / 100);
+  });
+
+  const prob456 = Number((probs[3] + probs[4] + probs[5]).toFixed(1));
+  const highProb = Number((probs[4] + probs[5]).toFixed(1));
+  return {
+    probs,
+    best: bestIdx + 1,
+    prob456,
+    highProb,
+    expectedSetting: Number(expectedSetting.toFixed(2)),
+    expPayout: Number(expPayout.toFixed(2))
   };
-  try {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
-  } catch (e) {}
 }
 
-function restoreActiveSession() {
+// =========================================================
+// 6. Supabase初期化 ＆ ページネーション全件取得（1000行上限突破）
+// =========================================================
+async function initSupabase() {
+  const url = (localStorage.getItem('jug_sb_url') || 'https://ztwxerdoeazhcewgzwgp.supabase.co').trim();
+const key = (localStorage.getItem('jug_sb_key') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA').trim();
+  const badge = document.getElementById('dbStatusBadge');
+
+  if (!url || !key) {
+    badge.textContent = 'APIキー未設定';
+    badge.className = 'badge-db err';
+    document.getElementById('hmContainer').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);">「⚙️ 収支・機種設定」タブからSupabase接続キーを保存すると、店舗ヒートマップが表示されます。</div>';
+    return;
+  }
+
   try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return;
-    const s = JSON.parse(raw);
-    if (!s || typeof s !== 'object') return;
-    isRestoringSession = true;
+    sbClient = window.supabase.createClient(url, key);
+    // 公式台番マスタをページネーションで全件取得
+    cachedUnitMap = {};
+    let from = 0;
+    while (true) {
+      const { data, error } = await sbClient.from('hall_unit_map').select('*').range(from, from + 999);
+      if (error) throw error;
+      (data || []).forEach(row => {
+        cachedUnitMap[`${row.hall_id}:${row.unit_no}`] = row;
+      });
+      if (!data || data.length < 1000) break;
+      from += 1000;
+    }
 
-    if (s.hallId && GUNMA_HALLS.some(h => h.id === s.hallId)) {
-      document.getElementById('playHall').value = s.hallId;
-    }
-    if (s.unitNo !== undefined) document.getElementById('playUnitNo').value = s.unitNo;
-    if (s.machineCode && MACHINES[s.machineCode]) {
-      document.getElementById('playMachine').value = s.machineCode;
-    }
-    if (s.playMode === 'mid' || s.playMode === 'zero') {
-      playMode = s.playMode;
-      document.getElementById('btnModeZero').classList.toggle('active', playMode === 'zero');
-      document.getElementById('btnModeMid').classList.toggle('active', playMode === 'mid');
-      document.getElementById('midStartPanel').classList.toggle('show', playMode === 'mid');
-    }
-    if (typeof s.useOverlapEst === 'boolean') {
-      useOverlapEst = s.useOverlapEst;
-    }
-    document.getElementById('startG').value = s.startG || 0;
-    document.getElementById('startBig').value = s.startBig || 0;
-    document.getElementById('startReg').value = s.startReg || 0;
-    document.getElementById('currentG').value = s.currentG || 0;
-    document.getElementById('investYen').value = s.investYen || 0;
-    document.getElementById('recoverCoins').value = s.recoverCoins || 0;
+    badge.textContent = `DB接続中 (${Object.keys(cachedUnitMap).length}台マスタ)`;
+    badge.className = 'badge-db ok';
 
-    if (s.counts && typeof s.counts === 'object') {
-      counts = {
-        big: Number(s.counts.big) || 0,
-        reg: Number(s.counts.reg) || 0,
-        chBig: Number(s.counts.chBig) || 0,
-        chReg: Number(s.counts.chReg) || 0,
-        grape: Number(s.counts.grape) || 0,
-        cherry: Number(s.counts.cherry) || 0
-      };
-    }
-    if (s.savedSessionMeta && typeof s.savedSessionMeta === 'object') {
-      savedSessionMeta = {
-        logId: s.savedSessionMeta.logId || null,
-        hallId: s.savedSessionMeta.hallId || '',
-        unitNo: Number(s.savedSessionMeta.unitNo) || 0,
-        playDate: s.savedSessionMeta.playDate || ''
-      };
-    }
+    await reloadHallData(false);
+    renderPlayAll();
+    loadPlayLogsList();
   } catch (e) {
-    console.warn('Session restore skipped:', e);
-  } finally {
-    isRestoringSession = false;
+    console.error(e);
+    badge.textContent = 'DB接続エラー';
+    badge.className = 'badge-db err';
   }
 }
 
-function updateSaveSyncStatusUI() {
-  const today = getJstTodayStr();
-  document.getElementById('jstDateDisp').textContent = `記録日(JST): ${today}`;
-  const hallId = document.getElementById('playHall').value;
-  const unitNo = parseInt(document.getElementById('playUnitNo').value, 10) || 0;
-  const stEl = document.getElementById('saveSyncState');
-  const btnEl = document.getElementById('btnSavePlay');
+async function fetchHallPublicLogsAll(hallId, force = false) {
+  if (!sbClient) return [];
+  if (!force && hallLogsCache[hallId]) return hallLogsCache[hallId];
 
-  const isSameTarget =
-    savedSessionMeta.logId &&
-    savedSessionMeta.hallId === hallId &&
-    savedSessionMeta.unitNo === unitNo &&
-    savedSessionMeta.playDate === today;
-
-  if (isSameTarget) {
-    stEl.innerHTML = `<span style="color:var(--green);">● DB同期済 (#${savedSessionMeta.logId} 上書き更新モード)</span>`;
-    btnEl.textContent = '☁️ 実戦＆収支を上書き更新';
-  } else {
-    stEl.textContent = '状態: 未保存（新規レコードとして保存）';
-    btnEl.textContent = '☁️ 実戦＆収支をDB保存';
+  const allRows = [];
+  let from = 0;
+  while (from < 10000) {
+    const { data, error } = await sbClient
+      .from('public_unit_logs')
+      .select('*')
+      .eq('hall_id', hallId)
+      .order('play_date', { ascending: false })
+      .order('unit_no', { ascending: true })
+      .range(from, from + 999);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < 1000) break;
+    from += 1000;
   }
+
+  // (play_date, unit_no) 単位で重複行を排除（二重計上防止）
+  const dedupMap = new Map();
+  allRows.forEach(r => {
+    const key = `${r.play_date}_${r.unit_no}`;
+    const prev = dedupMap.get(key);
+    if (!prev || (r.total_games || 0) >= (prev.total_games || 0)) {
+      dedupMap.set(key, r);
+    }
+  });
+  const clean = Array.from(dedupMap.values());
+  hallLogsCache[hallId] = clean;
+  return clean;
+}
+
+async function reloadHallData(force = false) {
+  const hallId = document.getElementById('anaHall').value;
+  if (!sbClient) return;
+  if (force) showToast('クラウドから最新履歴を取得中...');
+  try {
+    await fetchHallPublicLogsAll(hallId, force);
+    renderAnalyzeAll();
+    loadHallMemo(hallId);
+    if (force) showToast('ヒートマップと狙い台候補を更新しました');
+  } catch (e) {
+    console.error(e);
+    showToast('データ取得エラー');
+  }
+}
+
+async function loadHallMemo(hallId) {
+  if (!sbClient) return;
+  const { data } = await sbClient
+    .from('hall_memos')
+    .select('memo_text')
+    .eq('group_code', getGroupCode())
+    .eq('hall_id', hallId)
+    .maybeSingle();
+  document.getElementById('hallGroupMemo').value = data ? (data.memo_text || '') : '';
+}
+
+async function saveHallMemo() {
+  if (!sbClient) return alert('DB未接続です。');
+  const hallId = document.getElementById('anaHall').value;
+  const memoText = document.getElementById('hallGroupMemo').value;
+  const { error } = await sbClient.from('hall_memos').upsert({
+    group_code: getGroupCode(),
+    hall_id: hallId,
+    memo_text: memoText,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'group_code,hall_id' });
+  if (error) return alert('保存エラー: ' + error.message);
+  showToast('🔒 店舗攻略メモを保存しました');
+}
+
+// =========================================================
+// 7. TAB 1: ヒートマップ ＆ 並び検出 ＆ 狙い台自動抽出
+// =========================================================
+function onAnalyzeHallChange() {
+  reloadHallData(false);
+}
+
+function setHmMode(mode, btn) {
+  hmDisplayMode = mode;
+  document.querySelectorAll('#hmModeBar .chip-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderAnalyzeAll(false);
+}
+
+function toggleHighGEmphasis() {
+  hmEmphasizeHighG = !hmEmphasizeHighG;
+  document.getElementById('btnHighGOnly').classList.toggle('active', hmEmphasizeHighG);
+  renderAnalyzeAll(false);
+}
+
+function setNextTargetMode(mode, btn) {
+  nextTargetMode = mode;
+  document.querySelectorAll('#nextDayTypeBar .chip-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderAnalyzeAll(false);
+}
+
+function buildHallStructure(hallId, logs) {
+  const unitMachine = {};
+  const unitArea = {};
+
+  // 1. 公式マスタから取得
+  Object.values(cachedUnitMap).forEach(u => {
+    if (u.hall_id === hallId) {
+      unitMachine[u.unit_no] = u.machine_code;
+      if (u.area_note) unitArea[u.unit_no] = u.area_note;
+    }
+  });
+  // 2. マスタ未登録台もpublic_unit_logs最新行から自動補完
+  logs.forEach(r => {
+    if (!unitMachine[r.unit_no] && r.machine_code) {
+      unitMachine[r.unit_no] = r.machine_code;
+    }
+  });
+
+  const allUnits = Object.keys(unitMachine).map(Number).sort((a, b) => a - b);
+  const unitSet = new Set(allUnits);
+
+  const unitMeta = {};
+  allUnits.forEach(u => {
+    const mCode = unitMachine[u] || 'my5';
+    const noLeft = !unitSet.has(u - 1);
+    const noRight = !unitSet.has(u + 1);
+    const diffLeft = !noLeft && unitMachine[u - 1] !== mCode;
+    const diffRight = !noRight && unitMachine[u + 1] !== mCode;
+    const isIslandCorner = noLeft || noRight;
+    const isMachineCorner = !isIslandCorner && (diffLeft || diffRight);
+    let cornerLabel = '';
+    if (noLeft && noRight) cornerLabel = '単台角';
+    else if (noLeft) cornerLabel = '島先頭角';
+    else if (noRight) cornerLabel = '島末尾角';
+    else if (diffLeft) cornerLabel = '機種先頭角';
+    else if (diffRight) cornerLabel = '機種末尾角';
+
+    unitMeta[u] = {
+      unitNo: u,
+      machineCode: mCode,
+      areaNote: unitArea[u] || '',
+      isIslandCorner,
+      isMachineCorner,
+      isCorner: isIslandCorner || isMachineCorner,
+      cornerLabel
+    };
+  });
+
+  return { allUnits, unitMeta };
+}
+
+function evaluateCellLevel(r, mCode) {
+  if (!r || !r.total_games || r.total_games <= 0) return { lv: 0, est: null, diff: 0, isClusterHit: false };
+  const m = MACHINES[mCode] || MACHINES.my5;
+  const est = calcPublicBayesian(mCode, r.total_games, r.big_count, r.reg_count);
+  const diff = calcEstDiffCoins(mCode, r.total_games, r.big_count, r.reg_count);
+  const g = r.total_games;
+  const regRate = r.reg_count > 0 ? g / r.reg_count : 9999;
+  const combRate = (r.big_count + r.reg_count) > 0 ? g / (r.big_count + r.reg_count) : 9999;
+  const s6Comb = 1 / ((1 / m.big[5]) + (1 / m.reg[5]));
+  const s4Comb = 1 / ((1 / m.big[3]) + (1 / m.reg[3]));
+
+  let lv = 3;
+  if (est.expectedSetting >= 4.95 || (regRate <= m.reg[5] * 1.03 && combRate <= s6Comb * 1.06)) lv = 6;
+  else if (est.expectedSetting >= 4.25 || (regRate <= m.reg[4] * 1.04 && combRate <= s4Comb * 1.03)) lv = 5;
+  else if (est.expectedSetting >= 3.65 || combRate <= s4Comb * 1.04) lv = 4;
+  else if (est.expectedSetting >= 2.75) lv = 3;
+  else if (est.expectedSetting >= 2.05) lv = 2;
+  else lv = 1;
+
+  // 自動「並び（塊）」判定：3000G以上かつ設定4〜6域の好挙動
+  const isClusterHit = (g >= 3000) && (lv >= 5 || (lv >= 4 && regRate <= m.reg[3] * 1.03));
+  return { lv, est, diff, regRate, combRate, isClusterHit };
+}
+
+function populateMachineFilterOptions(hallId, allUnits, unitMeta) {
+  const sel = document.getElementById('anaMachine');
+  const prevVal = sel.value || 'ALL';
+  const countsByM = {};
+  allUnits.forEach(u => {
+    const mc = unitMeta[u].machineCode;
+    countsByM[mc] = (countsByM[mc] || 0) + 1;
+  });
+
+  let html = `<option value="ALL">全機種・島通し表示 (${allUnits.length}台)</option>`;
+  Object.entries(MACHINES).forEach(([k, m]) => {
+    if (countsByM[k]) {
+      html += `<option value="${k}">${m.name} (${countsByM[k]}台)</option>`;
+    }
+  });
+  sel.innerHTML = html;
+  if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+}
+
+function computeTargets(hall, allUnits, unitMeta, allDatesAsc, cellMap, clusterSetByDate) {
+  if (allDatesAsc.length === 0) return { targetMap: {}, ranked: [] };
+  const latestDate = allDatesAsc[allDatesAsc.length - 1];
+  const targetMap = {};
+
+  allUnits.forEach(u => {
+    const meta = unitMeta[u];
+    const m = MACHINES[meta.machineCode] || MACHINES.my5;
+    let sumG = 0, sumB = 0, sumR = 0, sumDiff = 0;
+    let highDays = 0, eventHighDays = 0, clusterDays = 0;
+
+    allDatesAsc.forEach(dt => {
+      const cell = cellMap[`${dt}_${u}`];
+      if (!cell) return;
+      sumG += cell.r.total_games;
+      sumB += cell.r.big_count;
+      sumR += cell.r.reg_count;
+      sumDiff += cell.diff;
+      if (cell.r.total_games >= 3000 && cell.lv >= 5) {
+        highDays++;
+        const dInfo = parseDateInfo(dt, hall);
+        if (dInfo.isHallEvent || dInfo.is5 || dInfo.is7 || dInfo.isWeekend) eventHighDays++;
+      }
+      if (clusterSetByDate[dt] && clusterSetByDate[dt].has(u)) clusterDays++;
+    });
+
+    const last = cellMap[`${latestDate}_${u}`];
+    const leftLast = cellMap[`${latestDate}_${u - 1}`];
+    const rightLast = cellMap[`${latestDate}_${u + 1}`];
+
+    let score = 0;
+    const badges = [];
+    const reasons = [];
+
+    // 1. 角台優遇評価
+    if (meta.isCorner && (highDays >= 1 || (sumG >= 8000 && (sumG / Math.max(1, sumR)) <= m.reg[3] * 1.12))) {
+      score += meta.isIslandCorner ? 20 : 16;
+      if (highDays >= 2) score += 10;
+      badges.push({ cls: 'kado', txt: meta.isIslandCorner ? '島角' : '機種角' });
+      reasons.push(`${meta.cornerLabel}(高設${highDays}回)`);
+    }
+
+    // 2. 前日好調台の隣スライド候補
+    const leftHot = leftLast && leftLast.r.total_games >= 4000 && (leftLast.lv >= 5 || leftLast.diff >= 1800);
+    const rightHot = rightLast && rightLast.r.total_games >= 4000 && (rightLast.lv >= 5 || rightLast.diff >= 1800);
+    const selfCooled = !last || last.diff <= 500 || last.r.total_games < 3800;
+    if ((leftHot || rightHot) && selfCooled) {
+      const slideBoost = nextTargetMode === 'normal' ? 30 : (nextTargetMode === 'weekend' ? 24 : 18);
+      score += slideBoost;
+      const hotNo = leftHot ? (u - 1) : (u + 1);
+      badges.push({ cls: 'slide', txt: '隣スライド' });
+      reasons.push(`直近好調#${hotNo}の隣凹み/余力`);
+    }
+
+    // 3. BIG欠損・REG先行不発リベンジ候補
+    const lastUnderHit = last && last.r.total_games >= 2600 && last.regRate <= m.reg[3] * 1.03 && last.diff <= 350;
+    const cumUnderHit = sumG >= 12000 && (sumG / Math.max(1, sumR)) <= m.reg[3] * 1.06 && sumDiff <= 200 && (!last || last.diff < 1800);
+    if (lastUnderHit || cumUnderHit) {
+      score += lastUnderHit ? 27 : 21;
+      badges.push({ cls: 'kesson', txt: 'BIG欠損/不発' });
+      reasons.push(lastUnderHit ? `直近RB 1/${Math.round(last.regRate)}で差枚不発` : `期間RB優秀(${Math.round(sumG / Math.max(1, sumR))})も差枚欠損`);
+    }
+
+    // 4. 特定日戻し（過去特定日実績＋直近凹み）
+    const dippedLast = !last || last.diff < 0 || last.lv <= 2;
+    if (eventHighDays >= 1 && dippedLast && (nextTargetMode === 'event' || nextTargetMode === 'weekend')) {
+      score += 24 + Math.min(12, eventHighDays * 5);
+      badges.push({ cls: 'modoshi', txt: '特定日戻し' });
+      reasons.push(`特定日/週末高実績(${eventHighDays}回)＋直近凹み`);
+    }
+
+    // 5. 据え置き・回転数余力 / 連日好調角
+    if (last && last.lv >= 5) {
+      if (last.r.total_games >= 1600 && last.r.total_games <= 4300) {
+        score += 20;
+        badges.push({ cls: 'sue', txt: '余力据え候補' });
+        reasons.push(`直近${last.r.total_games}Gで高設定域のまま終了`);
+      } else if (meta.isCorner && highDays >= 3) {
+        score += 15;
+        badges.push({ cls: 'sue', txt: '看板連日候補' });
+        reasons.push(`看板角の連続高配分傾向`);
+      }
+    }
+
+    // 6. 並び（塊）頻出ゾーン
+    if (clusterDays >= 2) {
+      score += nextTargetMode === 'event' ? 20 : 12;
+      badges.push({ cls: 'katamari', txt: `塊起点(${clusterDays})` });
+      reasons.push(`並び塊に${clusterDays}回絡む重点区画`);
+    }
+
+    // 通常営業日の大爆発直後は深追い減点
+    if (nextTargetMode === 'normal' && last && last.diff >= 2800 && last.r.total_games >= 6500 && !meta.isCorner) {
+      score -= 18;
+    }
+
+    const item = {
+      unitNo: u,
+      meta,
+      machineName: m.short || m.name,
+      score,
+      badges,
+      reasons,
+      sumG, sumB, sumR, sumDiff, highDays,
+      cumRb: sumR > 0 ? Math.round(sumG / sumR) : null,
+      last
+    };
+    targetMap[u] = item;
+  });
+
+  const ranked = Object.values(targetMap)
+    .filter(t => t.score >= 22 && t.badges.length > 0)
+    .sort((a, b) => b.score - a.score || b.highDays - a.highDays);
+
+  return { targetMap, ranked, latestDate };
+}
+
+function renderAnalyzeAll(autoScrollRight = true) {
+  const hallId = document.getElementById('anaHall').value;
+  const hall = GUNMA_HALLS.find(h => h.id === hallId) || GUNMA_HALLS[0];
+  const logs = hallLogsCache[hallId] || [];
+  const wrap = document.getElementById('hmContainer');
+
+  if (logs.length === 0) {
+    wrap.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">この店舗の公開履歴データはまだ登録されていません。「🛡️ 管理」タブからCSVを一括登録できます。</div>';
+    document.getElementById('targetCandidatesBox').innerHTML = '';
+    document.getElementById('targetSummaryNote').textContent = '';
+    return;
+  }
+
+  const { allUnits, unitMeta } = buildHallStructure(hallId, logs);
+  populateMachineFilterOptions(hallId, allUnits, unitMeta);
+
+  const selectedMachine = document.getElementById('anaMachine').value;
+  const dayFilter = document.getElementById('anaDayFilter').value;
+  const limitDays = parseInt(document.getElementById('anaLimitDays').value, 10) || 10;
+
+  // 全日程（昇順）とセル評価キャッシュ構築
+  const allDatesSet = new Set(logs.map(r => r.play_date));
+  const allDatesAsc = Array.from(allDatesSet).sort();
+
+  const cellMap = {};
+  logs.forEach(r => {
+    const mCode = (unitMeta[r.unit_no] && unitMeta[r.unit_no].machineCode) || r.machine_code || 'my5';
+    cellMap[`${r.play_date}_${r.unit_no}`] = Object.assign({ r }, evaluateCellLevel(r, mCode));
+  });
+
+  // 同一日・連続台番の「並び（塊）」自動検出
+  const clusterSetByDate = {};
+  const clusterPosMap = {}; // `${date}_${unit}` -> 'top' | 'mid' | 'bot'
+  allDatesAsc.forEach(dt => {
+    clusterSetByDate[dt] = new Set();
+    let run = [];
+    const flushRun = () => {
+      if (run.length >= 2) {
+        run.forEach((u, idx) => {
+          clusterSetByDate[dt].add(u);
+          if (idx === 0) clusterPosMap[`${dt}_${u}`] = 'top';
+          else if (idx === run.length - 1) clusterPosMap[`${dt}_${u}`] = 'bot';
+          else clusterPosMap[`${dt}_${u}`] = 'mid';
+        });
+      }
+      run = [];
+    };
+    allUnits.forEach(u => {
+      const c = cellMap[`${dt}_${u}`];
+      if (c && c.isClusterHit) {
+        if (run.length === 0 || u === run[run.length - 1] + 1) run.push(u);
+        else { flushRun(); run.push(u); }
+      } else {
+        flushRun();
+      }
+    });
+    flushRun();
+  });
+
+  // 狙い台スコアリング（全日程ベースで算出）
+  const { targetMap, ranked, latestDate } = computeTargets(hall, allUnits, unitMeta, allDatesAsc, cellMap, clusterSetByDate);
+
+  // 表示対象の日付フィルタ
+  let dispDates = allDatesAsc.filter(dt => {
+    const info = parseDateInfo(dt, hall);
+    if (dayFilter === 'ev_hall') return info.isHallEvent;
+    if (dayFilter === 'd5') return info.is5;
+    if (dayFilter === 'd7') return info.is7;
+    if (dayFilter === 'd39') return info.is39;
+    if (dayFilter === 'weekend') return info.isWeekend;
+    if (dayFilter === 'weekday_norm') return !info.isWeekend && !info.isHallEvent && !info.is5 && !info.is7;
+    return true;
+  });
+  if (dispDates.length > limitDays) {
+    dispDates = dispDates.slice(dispDates.length - limitDays);
+  }
+
+  // 表示対象の台番フィルタ
+  const dispUnits = selectedMachine === 'ALL'
+    ? allUnits
+    : allUnits.filter(u => unitMeta[u].machineCode === selectedMachine);
+
+  document.getElementById('hmTitleLabel').textContent =
+    `📊 ${hall.name}（${dispUnits.length}台 × ${dispDates.length}日）`;
+
+  // テーブルHTML構築
+  let thead = '<thead><tr><th class="sticky-col">台番 / 位置</th>';
+  dispDates.forEach(dt => {
+    const inf = parseDateInfo(dt, hall);
+    let evCls = '';
+    if (inf.isHallEvent || inf.is5 || inf.is7) evCls = 'ev-hot';
+    else if (inf.wd === 6) evCls = 'ev-sat';
+    else if (inf.wd === 0) evCls = 'ev-sun';
+    const markHtml = (inf.mark || inf.isHallEvent)
+      ? `<span class="ev-mark ${evCls}">${inf.mark || '特'}</span>`
+      : '';
+    thead += `<th><div>${inf.m}/${inf.d}</div><div style="font-size:10px;font-weight:700;" class="${evCls}">(${inf.wdStr})${markHtml}</div></th>`;
+  });
+  thead += '<th style="min-width:76px;background:#1e2436;">期間集計</th>';
+  thead += '<th style="min-width:84px;background:#241e2e;color:#fcd34d;">🎯次回狙い</th></tr></thead>';
+
+  let tbody = '<tbody>';
+  dispUnits.forEach((u, idx) => {
+    const meta = unitMeta[u];
+    const m = MACHINES[meta.machineCode] || MACHINES.my5;
+    const prevU = idx > 0 ? dispUnits[idx - 1] : null;
+    let rowCls = '';
+    if (prevU !== null) {
+      if (u - prevU > 1) rowCls = 'hm-row-island-gap';
+      else if (unitMeta[prevU].machineCode !== meta.machineCode) rowCls = 'hm-row-machine-gap';
+    }
+
+    const localMemo = getUnitLocalMemo(hallId, u);
+    const kadoTag = meta.isIslandCorner
+      ? '<span class="pill kado" style="padding:0 4px;font-size:9px;">島角</span>'
+      : (meta.isMachineCorner ? '<span class="pill" style="padding:0 4px;font-size:9px;color:#93c5fd;border-color:#3b82f6;">角</span>' : '');
+    const mSub = selectedMachine === 'ALL' ? `<div style="font-size:9.5px;color:var(--muted);">${m.short}</div>` : '';
+
+    tbody += `<tr class="${rowCls}">`;
+    tbody += `<td class="sticky-col" style="cursor:pointer;" onclick="openUnitModal('${hallId}', ${u}, '${latestDate}')">
+      <div style="display:flex;align-items:center;gap:4px;font-weight:900;font-size:12px;">
+        <span>#${u}</span>${kadoTag}${localMemo ? '<span title="メモあり">📝</span>' : ''}
+      </div>${mSub}
+    </td>`;
+
+    let pG = 0, pB = 0, pR = 0, pDiff = 0, pHigh = 0;
+
+    dispDates.forEach(dt => {
+      const c = cellMap[`${dt}_${u}`];
+      if (!c || c.lv === 0) {
+        tbody += `<td class="hm-cell hm-empty" onclick="openUnitModal('${hallId}', ${u}, '${dt}')">-</td>`;
+        return;
+      }
+      pG += c.r.total_games; pB += c.r.big_count; pR += c.r.reg_count; pDiff += c.diff;
+      if (c.r.total_games >= 3000 && c.lv >= 5) pHigh++;
+
+      let cls = `hm-cell hm-lv${c.lv}`;
+      if (c.r.total_games < 1800) cls += ' hm-lowg';
+      if (hmEmphasizeHighG && c.r.total_games < 3500) cls += ' hm-dimmed';
+
+      const cPos = clusterPosMap[`${dt}_${u}`];
+      if (cPos === 'top') cls += ' hm-cluster-top';
+      else if (cPos === 'mid') cls += ' hm-cluster-mid';
+      else if (cPos === 'bot') cls += ' hm-cluster-bot';
+
+      let mainTxt = '', subTxt = '';
+      const rbStr = c.r.reg_count > 0 ? `1/${Math.round(c.regRate)}` : 'R0';
+      const cbStr = (c.r.big_count + c.r.reg_count) > 0 ? `1/${Math.round(c.combRate)}` : '---';
+
+      if (hmDisplayMode === 'rb_comb') {
+        mainTxt = `R ${rbStr}`;
+        subTxt = `合${cbStr} (${Math.round(c.r.total_games / 100) / 10}k)`;
+      } else if (hmDisplayMode === 'comb_cnt') {
+        mainTxt = cbStr;
+        subTxt = `B${c.r.big_count} R${c.r.reg_count}`;
+      } else if (hmDisplayMode === 'setting') {
+        mainTxt = `設${c.est.best} (${Math.round(c.est.highProb)}%)`;
+        subTxt = `期待${c.est.expectedSetting.toFixed(1)}`;
+      } else {
+        mainTxt = `${c.diff >= 0 ? '+' : ''}${c.diff.toLocaleString()}`;
+        subTxt = `${c.r.total_games.toLocaleString()}G`;
+      }
+
+      const clusterBadge = cPos === 'top' ? '<span class="hm-cluster-tag">塊</span>' : '';
+      tbody += `<td class="${cls}" onclick="openUnitModal('${hallId}', ${u}, '${dt}')">
+        ${clusterBadge}<div class="hm-main">${mainTxt}</div><div class="hm-sub">${subTxt}</div>
+      </td>`;
+    });
+
+    // 期間集計セル
+    const pRbStr = pR > 0 ? `R 1/${Math.round(pG / pR)}` : 'R---';
+    const diffCol = pDiff >= 0 ? '#6ee7b7' : '#fca5a5';
+    tbody += `<td class="hm-cell" style="background:#141927;" onclick="openUnitModal('${hallId}', ${u}, '${latestDate}')">
+      <div class="hm-main">${pRbStr}</div>
+      <div class="hm-sub" style="color:${diffCol};">${pDiff >= 0 ? '+' : ''}${pDiff.toLocaleString()}枚 (高${pHigh})</div>
+    </td>`;
+
+    // 次回狙いバッジセル
+    const tgt = targetMap[u];
+    const badgeHtml = (tgt && tgt.score >= 22)
+      ? tgt.badges.slice(0, 2).map(b => `<span class="pill ${b.cls}" style="font-size:9px;padding:0 4px;margin:1px;">${b.txt}</span>`).join('<br>')
+      : '<span style="color:#475569;">-</span>';
+    tbody += `<td class="hm-cell" style="background:#191522;" onclick="openUnitModal('${hallId}', ${u}, '${latestDate}')">${badgeHtml}</td>`;
+    tbody += '</tr>';
+  });
+  tbody += '</tbody>';
+
+  wrap.innerHTML = `<table class="hm-table">${thead}${tbody}</table>`;
+  if (autoScrollRight) {
+    requestAnimationFrame(() => { wrap.scrollLeft = wrap.scrollWidth; });
+  }
+
+  // 狙い台候補カード描画
+  const filteredRanked = selectedMachine === 'ALL'
+    ? ranked
+    : ranked.filter(t => t.meta.machineCode === selectedMachine);
+  const topList = filteredRanked.slice(0, 12);
+
+  const modeLbl = nextTargetMode === 'event' ? '特定日（戻し・塊・角重視）'
+    : (nextTargetMode === 'weekend' ? '週末（角・スライド・欠損重視）' : '通常営業日（前日好調の隣スライド・BIG欠損重視）');
+  document.getElementById('targetSummaryNote').textContent =
+    `最新データ日: ${latestDate} ｜ 抽出モード: ${modeLbl}（候補 ${filteredRanked.length}台中 上位${topList.length}台表示）`;
+
+  const box = document.getElementById('targetCandidatesBox');
+  if (topList.length === 0) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:12px;">条件に一致する候補台がありません。</div>';
+    return;
+  }
+
+  box.innerHTML = topList.map((t, i) => {
+    const lastStr = t.last
+      ? `直近(${latestDate.slice(5)}): ${t.last.r.total_games}G B${t.last.r.big_count} R${t.last.r.reg_count} (${t.last.diff >= 0 ? '+' : ''}${t.last.diff}枚)`
+      : `直近(${latestDate.slice(5)}): データなし`;
+    return `
+      <div class="target-card ${i < 3 ? 'rank-top' : ''}" onclick="openUnitModal('${hallId}', ${t.unitNo}, '${latestDate}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <div style="font-weight:900;font-size:14px;">
+            <span style="color:var(--accent);margin-right:4px;">#${i + 1}</span>${t.unitNo}番台
+            <span style="font-size:11.5px;color:#93c5fd;margin-left:4px;">${t.machineName}</span>
+          </div>
+          <span class="pill" style="color:#fcd34d;">注目度 ${t.score}</span>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px;">
+          ${t.badges.map(b => `<span class="pill ${b.cls}">${b.txt}</span>`).join('')}
+        </div>
+        <div style="font-size:11px;color:#e2e8f0;">${t.reasons.join(' ／ ')}</div>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:3px;">
+          ${lastStr} ｜ 期間RB ${t.cumRb ? '1/' + t.cumRb : '---'}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// =========================================================
+// 8. 台番詳細カルテモーダル ＆ 実戦タブへの1タップ引き継ぎ
+// =========================================================
+function openUnitModal(hallId, unitNo, selectedDate) {
+  const hall = GUNMA_HALLS.find(h => h.id === hallId) || GUNMA_HALLS[0];
+  const logs = (hallLogsCache[hallId] || [])
+    .filter(r => r.unit_no === unitNo)
+    .sort((a, b) => b.play_date.localeCompare(a.play_date));
+  const { unitMeta } = buildHallStructure(hallId, hallLogsCache[hallId] || []);
+  const meta = unitMeta[unitNo] || { machineCode: 'my5', cornerLabel: '' };
+  const m = MACHINES[meta.machineCode] || MACHINES.my5;
+
+  modalContext = { hallId, unitNo, machineCode: meta.machineCode, selectedDate };
+
+  document.getElementById('modalUnitTitle').textContent = `${hall.name} #${unitNo} (${m.name})`;
+  const badges = [];
+  if (meta.cornerLabel) badges.push(`<span class="pill kado">${meta.cornerLabel}</span>`);
+  if (meta.areaNote) badges.push(`<span class="pill">${meta.areaNote}</span>`);
+  document.getElementById('modalUnitBadges').innerHTML = badges.join('');
+  document.getElementById('modalUnitMemoInput').value = getUnitLocalMemo(hallId, unitNo);
+
+  const selRow = logs.find(r => r.play_date === selectedDate) || logs[0];
+  const midBtn = document.getElementById('btnTransferMid');
+  if (selRow) {
+    midBtn.textContent = `🔄 ${selRow.play_date.slice(5)}(${selRow.total_games}G)から途中打ち`;
+    midBtn.disabled = false;
+  } else {
+    midBtn.textContent = '🔄 途中打ちで実戦へ';
+  }
+
+  let sumG = 0, sumB = 0, sumR = 0, sumDiff = 0;
+  logs.forEach(r => {
+    sumG += r.total_games; sumB += r.big_count; sumR += r.reg_count;
+    sumDiff += calcEstDiffCoins(meta.machineCode, r.total_games, r.big_count, r.reg_count);
+  });
+  const avgComb = (sumB + sumR) > 0 ? (sumG / (sumB + sumR)).toFixed(1) : '---';
+  const avgRb = sumR > 0 ? (sumG / sumR).toFixed(1) : '---';
+  document.getElementById('modalUnitStatsSummary').innerHTML =
+    `収録 <b>${logs.length}日</b>（計 ${sumG.toLocaleString()}G）｜累計 B${sumB} R${sumR}｜合算 <b>1/${avgComb}</b>｜RB <b>1/${avgRb}</b>｜推定累計差枚 <b style="color:${sumDiff >= 0 ? '#6ee7b7' : '#fca5a5'};">${sumDiff >= 0 ? '+' : ''}${sumDiff.toLocaleString()}枚</b>`;
+
+  document.getElementById('modalUnitHistoryRows').innerHTML = logs.map(r => {
+    const inf = parseDateInfo(r.play_date, hall);
+    const ev = evaluateCellLevel(r, meta.machineCode);
+    const rb = r.reg_count > 0 ? Math.round(r.total_games / r.reg_count) : '---';
+    const cb = (r.big_count + r.reg_count) > 0 ? Math.round(r.total_games / (r.big_count + r.reg_count)) : '---';
+    const activeStyle = r.play_date === selectedDate ? 'background:rgba(59,130,246,0.14);border-radius:6px;padding:6px;' : 'padding:6px 2px;border-bottom:1px solid var(--border);';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;${activeStyle}">
+        <div>
+          <b>${r.play_date} (${inf.wdStr})${inf.mark}</b>
+          <div style="color:var(--muted);font-size:11px;">${r.total_games.toLocaleString()}G ｜ B${r.big_count} R${r.reg_count} ｜ 合1/${cb} ｜ RB 1/${rb}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="pill" style="color:${ev.lv >= 5 ? '#fca5a5' : '#cbd5e1'};">推定設${ev.est ? ev.est.best : '-'} (${ev.est ? Math.round(ev.est.highProb) : 0}%)</span>
+          <div style="font-size:11px;font-weight:700;color:${ev.diff >= 0 ? '#6ee7b7' : '#fca5a5'};">${ev.diff >= 0 ? '+' : ''}${ev.diff.toLocaleString()}枚</div>
+        </div>
+      </div>
+    `;
+  }).join('') || '<div style="color:var(--muted);">履歴なし</div>';
+
+  document.getElementById('unitModal').classList.add('open');
+}
+
+function closeUnitModal() {
+  document.getElementById('unitModal').classList.remove('open');
+}
+
+function saveUnitLocalMemo() {
+  if (!modalContext) return;
+  const txt = document.getElementById('modalUnitMemoInput').value.trim();
+  setUnitLocalMemo(modalContext.hallId, modalContext.unitNo, txt);
+  showToast('📝 台番メモを保存しました');
+  renderAnalyzeAll(false);
+}
+
+function transferToPlay(mode) {
+  if (!modalContext) return;
+  const { hallId, unitNo, machineCode, selectedDate } = modalContext;
+  const s = curSlot();
+  const hasCounts = (Number(s.currentG) > 0 || Object.values(s.counts).some(v => v > 0));
+
+  let targetSlot = s;
+  if (hasCounts && String(s.unitNo) !== String(unitNo)) {
+    targetSlot = createEmptyPlaySlot(hallId, machineCode);
+    playState.slots.push(targetSlot);
+    playState.activeIdx = playState.slots.length - 1;
+  }
+
+  targetSlot.hallId = hallId;
+  targetSlot.unitNo = String(unitNo);
+  targetSlot.machineCode = machineCode;
+  targetSlot.toggles = Object.assign({}, (MACHINES[machineCode] || MACHINES.my5).defaults);
+  targetSlot.playDate = getJstDateStr();
+
+  if (mode === 'mid') {
+    const logs = hallLogsCache[hallId] || [];
+    const row = logs.find(r => r.unit_no === unitNo && r.play_date === selectedDate)
+      || logs.filter(r => r.unit_no === unitNo).sort((a, b) => b.play_date.localeCompare(a.play_date))[0];
+    targetSlot.playMode = 'mid';
+    targetSlot.startG = row ? row.total_games : 0;
+    targetSlot.startBig = row ? row.big_count : 0;
+    targetSlot.startReg = row ? row.reg_count : 0;
+    targetSlot.currentG = targetSlot.startG;
+  } else {
+    targetSlot.playMode = 'zero';
+    targetSlot.startG = 0; targetSlot.startBig = 0; targetSlot.startReg = 0;
+    targetSlot.currentG = 0;
+  }
+
+  savePlayState();
+  closeUnitModal();
+  switchTab('play', document.querySelector('.nav-item[data-tab="play"]'));
+  renderPlayAll();
+  showToast(`🎰 #${unitNo} (${MACHINES[machineCode].short}) を実戦セットしました`);
+}
+
+// =========================================================
+// 9. TAB 2: 実戦推測（複数台管理・機種別可変トグル・ベイズ表示）
+// =========================================================
+function renderSlotBar() {
+  const bar = document.getElementById('slotBar');
+  let html = playState.slots.map((sl, i) => {
+    const m = MACHINES[sl.machineCode] || MACHINES.my5;
+    const noTxt = sl.unitNo ? ` #${sl.unitNo}` : '';
+    return `<button class="slot-tab ${i === playState.activeIdx ? 'active' : ''}" onclick="selectPlaySlot(${i})">${i + 1}台目: ${m.short}${noTxt}</button>`;
+  }).join('');
+  html += `<button class="chip-btn" style="border-style:dashed;color:var(--accent);" onclick="addPlaySlot()">＋ 台追加</button>`;
+  if (playState.slots.length > 1) {
+    html += `<button class="chip-btn" style="color:#fca5a5;" onclick="deleteCurrentSlot()">削除</button>`;
+  }
+  bar.innerHTML = html;
+}
+
+function selectPlaySlot(idx) {
+  playState.activeIdx = idx;
+  savePlayState();
+  renderPlayAll();
+}
+
+function addPlaySlot() {
+  const cur = curSlot();
+  const ns = createEmptyPlaySlot(cur.hallId, cur.machineCode);
+  playState.slots.push(ns);
+  playState.activeIdx = playState.slots.length - 1;
+  savePlayState();
+  renderPlayAll();
+  showToast(`${playState.slots.length}台目のタブを追加しました`);
+}
+
+function deleteCurrentSlot() {
+  if (playState.slots.length <= 1) return;
+  if (!confirm('現在選択中の台タブを削除しますか？')) return;
+  playState.slots.splice(playState.activeIdx, 1);
+  playState.activeIdx = Math.max(0, playState.activeIdx - 1);
+  savePlayState();
+  renderPlayAll();
+}
+
+async function onPlayHallUnitChange() {
+  const s = curSlot();
+  s.hallId = document.getElementById('playHall').value;
+  s.unitNo = document.getElementById('playUnitNo').value.trim();
+  const unitInt = parseInt(s.unitNo, 10);
+
+  if (unitInt) {
+    const mapped = cachedUnitMap[`${s.hallId}:${unitInt}`];
+    let detectedCode = mapped ? mapped.machine_code : null;
+    if (!detectedCode && hallLogsCache[s.hallId]) {
+      const found = hallLogsCache[s.hallId].find(r => r.unit_no === unitInt);
+      if (found) detectedCode = found.machine_code;
+    }
+    if (detectedCode && MACHINES[detectedCode] && detectedCode !== s.machineCode) {
+      s.machineCode = detectedCode;
+      s.toggles = Object.assign({}, MACHINES[detectedCode].defaults);
+      document.getElementById('playMachine').value = detectedCode;
+    }
+  }
+  savePlayState();
+  renderPlayAll();
+}
+
+function onPlayMachineChange() {
+  const s = curSlot();
+  s.machineCode = document.getElementById('playMachine').value;
+  s.toggles = Object.assign({}, (MACHINES[s.machineCode] || MACHINES.my5).defaults);
+  savePlayState();
+  renderPlayAll();
+  showToast(`${MACHINES[s.machineCode].short} の標準判別項目を適用しました`);
+}
+
+function applyMachineDefaultToggles() {
+  const s = curSlot();
+  s.toggles = Object.assign({}, (MACHINES[s.machineCode] || MACHINES.my5).defaults);
+  savePlayState();
+  renderPlayAll();
+  showToast('機種標準の判別項目に戻しました');
+}
+
+function togglePlayFactor(key) {
+  const s = curSlot();
+  s.toggles[key] = !s.toggles[key];
+  savePlayState();
+  renderPlayAll();
+}
+
+function setPlayMode(mode) {
+  const s = curSlot();
+  s.playMode = mode;
+  if (mode === 'zero') {
+    s.startG = 0; s.startBig = 0; s.startReg = 0;
+  }
+  savePlayState();
+  renderPlayAll();
+}
+
+function onSpinInputChange(which) {
+  const s = curSlot();
+  if (which === 'start') {
+    s.startG = Math.max(0, parseInt(document.getElementById('startG').value, 10) || 0);
+    s.startBig = Math.max(0, parseInt(document.getElementById('startBig').value, 10) || 0);
+    s.startReg = Math.max(0, parseInt(document.getElementById('startReg').value, 10) || 0);
+    if (s.currentG < s.startG) s.currentG = s.startG;
+  } else {
+    s.currentG = Math.max(0, parseInt(document.getElementById('currentG').value, 10) || 0);
+  }
+  savePlayState();
+  renderPlayStatsOnly();
+}
+
+function bumpGames(delta) {
+  const s = curSlot();
+  const minG = s.playMode === 'mid' ? (Number(s.startG) || 0) : 0;
+  s.currentG = Math.max(minG, (Number(s.currentG) || 0) + delta);
+  document.getElementById('currentG').value = s.currentG;
+  savePlayState();
+  renderPlayStatsOnly();
+}
+
+function addRoleCount(roleKey, delta) {
+  const s = curSlot();
+  const prevVal = s.counts[roleKey] || 0;
+  const nextVal = Math.max(0, prevVal + delta);
+  if (nextVal === prevVal) return;
+  if (delta > 0) {
+    s.undoStack.push(roleKey);
+    if (s.undoStack.length > 50) s.undoStack.shift();
+  }
+  s.counts[roleKey] = nextVal;
+  savePlayState();
+  renderPlayStatsOnly();
+}
+
+function undoLastCount() {
+  const s = curSlot();
+  if (!s.undoStack || s.undoStack.length === 0) return showToast('取り消せるカウント履歴がありません');
+  const key = s.undoStack.pop();
+  s.counts[key] = Math.max(0, (s.counts[key] || 0) - 1);
+  savePlayState();
+  renderPlayStatsOnly();
+  showToast('直前のカウントを1つ戻しました');
+}
+
+function setPriorMode(mode, btn) {
+  priorMode = mode;
+  document.querySelectorAll('#priorModeBar .chip-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  savePlayState();
+  renderPlayStatsOnly();
+}
+
+function onPlayMetaChange() {
+  const s = curSlot();
+  s.playDate = document.getElementById('playDateInput').value || getJstDateStr();
+  s.investYen = Math.max(0, parseInt(document.getElementById('investYen').value, 10) || 0);
+  s.recoverCoins = Math.max(0, parseInt(document.getElementById('recoverCoins').value, 10) || 0);
+  savePlayState();
+  renderPlayStatsOnly();
+}
+
+function bumpInvest(delta) {
+  const s = curSlot();
+  s.investYen = Math.max(0, (Number(s.investYen) || 0) + delta);
+  document.getElementById('investYen').value = s.investYen;
+  savePlayState();
+  renderPlayStatsOnly();
+}
+
+function resetCurrentSlot() {
+  if (!confirm('現在の台のカウントと回転数をすべて0にリセットしますか？')) return;
+  const s = curSlot();
+  const fresh = createEmptyPlaySlot(s.hallId, s.machineCode);
+  fresh.unitNo = s.unitNo;
+  playState.slots[playState.activeIdx] = fresh;
+  savePlayState();
+  renderPlayAll();
+  showToast('カウントをリセットしました');
+}
+
+function renderPlayMiniKarte(s) {
+  const el = document.getElementById('playMiniKarte');
+  const uNo = parseInt(s.unitNo, 10);
+  if (!uNo) {
+    el.innerHTML = '';
+    return;
+  }
+  const memo = getUnitLocalMemo(s.hallId, uNo);
+  const logs = (hallLogsCache[s.hallId] || [])
+    .filter(r => r.unit_no === uNo)
+    .sort((a, b) => b.play_date.localeCompare(a.play_date))
+    .slice(0, 3);
+
+  let html = memo ? `<div style="color:#fcd34d;margin-bottom:3px;">📝 メモ: ${memo}</div>` : '';
+  if (logs.length > 0) {
+    html += logs.map(r => {
+      const rb = r.reg_count > 0 ? Math.round(r.total_games / r.reg_count) : '---';
+      const cb = (r.big_count + r.reg_count) > 0 ? Math.round(r.total_games / (r.big_count + r.reg_count)) : '---';
+      return `<div>・<b>${r.play_date.slice(5)}</b>: ${r.total_games}G B${r.big_count} R${r.reg_count} (合1/${cb}・RB 1/${rb})</div>`;
+    }).join('');
+  } else if (sbClient) {
+    // キャッシュ未読込店舗の場合は非同期ロード
+    fetchHallPublicLogsAll(s.hallId, false).then(() => {
+      if (curSlot().hallId === s.hallId && parseInt(curSlot().unitNo, 10) === uNo) {
+        renderPlayMiniKarte(curSlot());
+      }
+    });
+  }
+  el.innerHTML = html;
+}
+
+function renderPlayAll() {
+  renderSlotBar();
+  const s = curSlot();
+  const m = MACHINES[s.machineCode] || MACHINES.my5;
+  const hall = GUNMA_HALLS.find(h => h.id === s.hallId) || GUNMA_HALLS[0];
+
+  document.getElementById('playHall').value = s.hallId;
+  document.getElementById('playUnitNo').value = s.unitNo || '';
+  document.getElementById('playMachine').value = s.machineCode;
+  document.getElementById('playDateInput').value = s.playDate || getJstDateStr();
+  document.getElementById('playDateBadge').textContent = `JST: ${s.playDate}`;
+  document.getElementById('exchangeRateLabel').textContent = `${hall.rate}枚交換`;
+
+  document.getElementById('btnModeZero').classList.toggle('active', s.playMode === 'zero');
+  document.getElementById('btnModeMid').classList.toggle('active', s.playMode === 'mid');
+  document.getElementById('midStartPanel').style.display = s.playMode === 'mid' ? 'block' : 'none';
+
+  document.getElementById('startG').value = s.startG || 0;
+  document.getElementById('startBig').value = s.startBig || 0;
+  document.getElementById('startReg').value = s.startReg || 0;
+  document.getElementById('currentG').value = s.currentG || 0;
+  document.getElementById('investYen').value = s.investYen || 0;
+  document.getElementById('recoverCoins').value = s.recoverCoins || 0;
+
+  // トグルバー描画
+  document.getElementById('factorToggleBar').innerHTML = FACTOR_DEFS.map(f => `
+    <button class="chip-btn green ${s.toggles[f.key] ? 'active' : ''}" onclick="togglePlayFactor('${f.key}')">
+      ${s.toggles[f.key] ? '✓ ' : ''}${f.label}
+    </button>
+  `).join('');
+  document.getElementById('factorHintText').textContent = `💡 ${m.hint}`;
+
+  // 事前分布ボタン状態同期
+  document.querySelectorAll('#priorModeBar .chip-btn').forEach(b => {
+    const oc = b.getAttribute('onclick') || '';
+    b.classList.toggle('active', oc.includes(`'${priorMode}'`));
+  });
+
+  renderPlayMiniKarte(s);
+  renderPlayStatsOnly();
+}
+
+function renderPlayStatsOnly() {
+  const s = curSlot();
+  const m = MACHINES[s.machineCode] || MACHINES.my5;
+  const hall = GUNMA_HALLS.find(h => h.id === s.hallId) || GUNMA_HALLS[0];
+  const c = s.counts;
+  const tg = s.toggles;
+
+  const prevG = s.playMode === 'mid' ? Math.max(0, Number(s.startG) || 0) : 0;
+  const prevB = s.playMode === 'mid' ? Math.max(0, Number(s.startBig) || 0) : 0;
+  const prevR = s.playMode === 'mid' ? Math.max(0, Number(s.startReg) || 0) : 0;
+  const curG = Math.max(prevG, Number(s.currentG) || 0);
+  const myG = Math.max(0, curG - prevG);
+
+  const myBigTotal = c.bigUnsplit + c.soloBig + c.cherryBig + c.specialBig;
+  const myRegTotal = c.regUnsplit + c.soloReg + c.cherryReg;
+  const tableBig = prevB + myBigTotal;
+  const tableReg = prevR + myRegTotal;
+  const tableBonus = tableBig + tableReg;
+
+  document.getElementById('myGamesDisp').value = `${myG.toLocaleString()} G`;
+
+  const fmt = (g, cnt, d = 1) => (cnt > 0 && g > 0) ? `1/${(g / cnt).toFixed(d)}` : '1/---';
+
+  // 動的カウンターボタン生成
+  const buttons = [];
+  if (tg.useGrape) {
+    buttons.push({
+      key: 'grape', cls: 'grape wide', label: '🍇 ぶどう（メイン小役）',
+      val: c.grape, prob: fmt(myG, c.grape, 2), sub: `設定6目安 1/${m.grape[5]}`
+    });
+  }
+  if (tg.splitBig) {
+    buttons.push({ key: 'soloBig', cls: 'big', label: '7️⃣ 単独BIG', val: c.soloBig, prob: fmt(myG, c.soloBig), sub: `個人BIG計:${myBigTotal}` });
+    buttons.push({ key: 'cherryBig', cls: 'big', label: '🍒 チェリー重複BIG', val: c.cherryBig, prob: fmt(myG, c.cherryBig), sub: `台累計B:${tableBig}` });
+  } else {
+    buttons.push({
+      key: 'bigUnsplit', cls: 'big', label: '7️⃣ BIG (BB)',
+      val: myBigTotal - (tg.excludeSpecial ? c.specialBig : 0),
+      prob: fmt(curG, tableBig), sub: `台累計: ${tableBig}回`
+    });
+  }
+  if (tg.splitReg) {
+    buttons.push({ key: 'soloReg', cls: 'reg', label: '🅱️ 単独REG', val: c.soloReg, prob: fmt(myG, c.soloReg), sub: `設6: 1/${m.soloReg[5]}` });
+    buttons.push({ key: 'cherryReg', cls: 'reg', label: '🍒 チェリー重複REG', val: c.cherryReg, prob: fmt(myG, c.cherryReg), sub: `台累計R:${tableReg}` });
+  } else {
+    buttons.push({
+      key: 'regUnsplit', cls: 'reg', label: '🅱️ REG (RB)',
+      val: myRegTotal, prob: fmt(curG, tableReg), sub: `台累計: ${tableReg}回`
+    });
+  }
+  if (tg.useCherry) {
+    buttons.push({ key: 'cherry', cls: 'cherry', label: '🍒 非重複チェリー', val: c.cherry, prob: fmt(myG, c.cherry, 1), sub: `設6: 1/${m.cherry[5]}` });
+  }
+  if (tg.excludeSpecial) {
+    buttons.push({ key: 'specialBig', cls: 'special', label: '✨ 確定BIG(推測除外)', val: c.specialBig, prob: fmt(myG, c.specialBig, 0), sub: '出玉加算・推測ノイズ除外' });
+  }
+  if (tg.useBellPiero) {
+    buttons.push({ key: 'bellPiero', cls: 'special', label: '🔔 ベル / ピエロ', val: c.bellPiero, prob: fmt(myG, c.bellPiero, 0), sub: '中押しカウント' });
+  }
+
+  document.getElementById('dynamicCounterGrid').innerHTML = buttons.map(b => {
+    if (b.cls.includes('wide')) {
+      return `
+        <div class="cnt-btn ${b.cls}" onclick="addRoleCount('${b.key}', 1)">
+          <div>
+            <div class="cnt-label">${b.label}</div>
+            <div class="cnt-prob">${b.prob} <span class="cnt-sub">(${b.sub})</span></div>
+          </div>
+          <div style="display:flex;align-items:center;">
+            <div class="cnt-val">${b.val}</div>
+            <span class="minus-chip" onclick="event.stopPropagation(); addRoleCount('${b.key}', -1)">-1</span>
+          </div>
+        </div>`;
+    }
+    return `
+      <div class="cnt-btn ${b.cls}" onclick="addRoleCount('${b.key}', 1)">
+        <span class="minus-chip" onclick="event.stopPropagation(); addRoleCount('${b.key}', -1)">-1</span>
+        <div class="cnt-label">${b.label}</div>
+        <div class="cnt-val">${b.val}</div>
+        <div class="cnt-prob">${b.prob}</div>
+        <div class="cnt-sub">${b.sub}</div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('counterSummaryPills').innerHTML = `
+    <span class="pill">台累計: ${curG.toLocaleString()}G</span>
+    <span class="pill">台BB: ${tableBig} (${fmt(curG, tableBig)})</span>
+    <span class="pill">台RB: ${tableReg} (${fmt(curG, tableReg)})</span>
+    <span class="pill kado">台合算: ${fmt(curG, tableBonus)}</span>
+  `;
+
+  // ベイズ設定推測（選択中の事前配分 vs フラット比較）
+  const est = calcPlayBayesian(s, priorMode);
+  const flatEst = priorMode === 'flat' ? est : calcPlayBayesian(s, 'flat');
+  window._lastPlayEst = est;
+
+  document.getElementById('estExpectedBadge').textContent = `期待設定 ${est.expectedSetting.toFixed(2)}`;
+  document.getElementById('estProb456').textContent = `${est.prob456.toFixed(1)}%`;
+  document.getElementById('estProb56').textContent = `${est.highProb.toFixed(1)}%`;
+  document.getElementById('estPayout').textContent = `${est.expPayout.toFixed(1)}%`;
+
+  document.getElementById('flatCompareLine').textContent = priorMode === 'flat'
+    ? '事前配分: フラット（設定1〜6均等・純粋な台数値のみの推測値）'
+    : `比較参考（フラット均等時）: 設定4以上 ${flatEst.prob456.toFixed(1)}% ／ 設定5・6 ${flatEst.highProb.toFixed(1)}% ／ 期待設定 ${flatEst.expectedSetting.toFixed(2)}`;
+
+  document.getElementById('settingBars').innerHTML = est.probs.map((p, idx) => {
+    const cls = idx >= 4 ? 'high' : (idx === 3 ? 'mid' : '');
+    return `
+      <div class="est-row">
+        <div class="est-s">設定${idx + 1}</div>
+        <div class="est-bar-bg"><div class="est-bar-fill ${cls}" style="width:${p.toFixed(1)}%"></div></div>
+        <div class="est-pct">${p.toFixed(1)}%</div>
+      </div>
+    `;
+  }).join('');
+
+  // 実戦値 vs 解析値比較表
+  const cmpRows = [
+    { lbl: '台総BIG', act: fmt(curG, tableBig), arr: m.big },
+    { lbl: '台総REG', act: fmt(curG, tableReg), arr: m.reg },
+    { lbl: 'ぶどう', act: tg.useGrape ? fmt(myG, c.grape, 2) : 'OFF', arr: m.grape }
+  ];
+  if (tg.splitReg) {
+    cmpRows.push({ lbl: '単独REG', act: fmt(myG, c.soloReg), arr: m.soloReg });
+    cmpRows.push({ lbl: '重複REG', act: fmt(myG, c.cherryReg), arr: m.cherryReg });
+  }
+  if (tg.useCherry) {
+    cmpRows.push({ lbl: '非重複チェ', act: fmt(myG, c.cherry), arr: m.cherry });
+  }
+  document.getElementById('liveSpecCompareTbl').innerHTML = `
+    <thead><tr><th>項目</th><th>現在値</th><th>設1</th><th>設2</th><th>設3</th><th>設4</th><th>設5</th><th>設6</th></tr></thead>
+    <tbody>${cmpRows.map(r => `
+      <tr>
+        <td style="text-align:left;font-weight:700;">${r.lbl}</td>
+        <td style="color:var(--accent);font-weight:800;">${r.act}</td>
+        ${r.arr.map(v => `<td>${v}</td>`).join('')}
+      </tr>`).join('')}
+    </tbody>`;
+
+  // 収支計算
+  const recoverYen = Math.floor(((Number(s.recoverCoins) || 0) / hall.rate) * 100);
+  const profit = recoverYen - (Number(s.investYen) || 0);
+  const pEl = document.getElementById('profitDisp');
+  pEl.value = `${profit >= 0 ? '+' : ''}${profit.toLocaleString()}円`;
+  pEl.style.color = profit >= 0 ? 'var(--green)' : 'var(--red)';
+}
+
+async function savePlayLog() {
+  if (!sbClient) return alert('先に「⚙️ 収支・機種設定」タブからSupabase接続設定を保存してください。');
+  if (isSavingPlayLog) return;
+
+  const s = curSlot();
+  const hall = GUNMA_HALLS.find(h => h.id === s.hallId) || { rate: 5.56 };
+  const prevG = s.playMode === 'mid' ? Math.max(0, Number(s.startG) || 0) : 0;
+  const myG = Math.max(0, (Number(s.currentG) || 0) - prevG);
+  const c = s.counts;
+  const myBig = c.bigUnsplit + c.soloBig + c.cherryBig + c.specialBig;
+  const myReg = c.regUnsplit + c.soloReg + c.cherryReg;
+  const invest = Number(s.investYen) || 0;
+  const recover = Number(s.recoverCoins) || 0;
+  const profit = Math.floor((recover / hall.rate) * 100) - invest;
+  const est = window._lastPlayEst || calcPlayBayesian(s, priorMode);
+
+  if (s.lastSavedSig === `${s.playDate}_${s.hallId}_${s.unitNo}_${myG}_${invest}_${recover}`) {
+    if (!confirm('同じ内容の実戦データが直前に保存されています。もう一度新規レコードとして保存しますか？')) return;
+  }
+
+  const detailParts = [s.playMode === 'mid' ? `途中(${prevG}G〜)` : '朝イチ0G〜'];
+  if (s.toggles.splitReg && (c.soloReg + c.cherryReg > 0)) detailParts.push(`単R:${c.soloReg}/重R:${c.cherryReg}`);
+  if (s.toggles.excludeSpecial && c.specialBig > 0) detailParts.push(`確定B:${c.specialBig}`);
+
+  const payload = {
+    group_code: getGroupCode(),
+    user_id: deviceUserId,
+    play_date: s.playDate || getJstDateStr(),
+    hall_id: s.hallId,
+    unit_no: parseInt(s.unitNo, 10) || 0,
+    machine_code: s.machineCode,
+    my_games: myG,
+    big_count: myBig,
+    reg_count: myReg,
+    grape_count: c.grape,
+    cherry_count: c.cherry,
+    invest_yen: invest,
+    recover_coins: recover,
+    profit_yen: profit,
+    est_setting: est.best,
+    high_prob: est.highProb,
+    memo: detailParts.join(' ')
+  };
+
+  try {
+    isSavingPlayLog = true;
+    const { error } = await sbClient.from('play_logs').insert(payload);
+    if (error) throw error;
+    s.lastSavedSig = `${s.playDate}_${s.hallId}_${s.unitNo}_${myG}_${invest}_${recover}`;
+    savePlayState();
+    showToast('☁️ 実戦データと収支をクラウド保存しました');
+    loadPlayLogsList();
+  } catch (e) {
+    alert('保存エラー: ' + e.message);
+  } finally {
+    isSavingPlayLog = false;
+  }
+}
+
+// =========================================================
+// 10. TAB 3: 収支履歴 ＆ 機種スペック可変エディタ ＆ 管理者認証
+// =========================================================
+async function loadPlayLogsList() {
+  if (!sbClient) return;
+  const { data, error } = await sbClient
+    .from('play_logs')
+    .select('*')
+    .eq('group_code', getGroupCode())
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  const sumEl = document.getElementById('summaryStats');
+  const listEl = document.getElementById('playLogsList');
+  if (error || !data || data.length === 0) {
+    sumEl.innerHTML = '';
+    listEl.innerHTML = '<div style="color:var(--muted);">まだ実戦記録はありません。</div>';
+    return;
+  }
+
+  let totalProfit = 0, wins = 0;
+  data.forEach(d => {
+    totalProfit += (d.profit_yen || 0);
+    if ((d.profit_yen || 0) > 0) wins++;
+  });
+  const winRate = ((wins / data.length) * 100).toFixed(0);
+
+  sumEl.innerHTML = `
+    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
+      <div style="font-size:10.5px;color:var(--muted);">記録戦数</div>
+      <div style="font-weight:800;font-size:15px;">${data.length}戦</div>
+    </div>
+    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
+      <div style="font-size:10.5px;color:var(--muted);">勝率</div>
+      <div style="font-weight:800;font-size:15px;">${winRate}%</div>
+    </div>
+    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
+      <div style="font-size:10.5px;color:var(--muted);">累計収支</div>
+      <div style="font-weight:800;font-size:15px;color:${totalProfit >= 0 ? 'var(--green)' : 'var(--red)'};">
+        ${totalProfit >= 0 ? '+' : ''}${totalProfit.toLocaleString()}円
+      </div>
+    </div>`;
+
+  listEl.innerHTML = data.map(d => {
+    const h = GUNMA_HALLS.find(x => x.id === d.hall_id);
+    const m = MACHINES[d.machine_code];
+    const gProb = d.grape_count > 0 && d.my_games > 0 ? `1/${(d.my_games / d.grape_count).toFixed(2)}` : '-';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+        <div>
+          <div><b>${d.play_date}</b> ${h ? h.name : d.hall_id} <b>#${d.unit_no}</b></div>
+          <div style="color:var(--muted);font-size:11px;">${m ? m.short : d.machine_code} ｜ 個人${d.my_games}G B${d.big_count} R${d.reg_count} ぶどう${gProb}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="pill" style="color:${(d.profit_yen || 0) >= 0 ? '#6ee7b7' : '#fca5a5'};">${(d.profit_yen || 0) >= 0 ? '+' : ''}${(d.profit_yen || 0).toLocaleString()}円</span>
+          <div style="font-size:10.5px;color:var(--muted);">推定設${d.est_setting}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+let editingSpecToggles = {};
+
+function renderSpecEditor() {
+  const mCode = document.getElementById('editSpecMachine').value;
+  const m = MACHINES[mCode] || MACHINES.my5;
+  editingSpecToggles = Object.assign({}, m.defaults);
+  renderSpecEditorTogglesOnly();
+
+  const fields = [
+    { key: 'big', label: '総BIG (1/x)' },
+    { key: 'reg', label: '総REG (1/x)' },
+    { key: 'soloReg', label: '単独REG' },
+    { key: 'cherryReg', label: '重複REG' },
+    { key: 'soloBig', label: '単独BIG' },
+    { key: 'cherryBig', label: '重複BIG' },
+    { key: 'grape', label: 'ぶどう' },
+    { key: 'cherry', label: '非重複チェ' },
+    { key: 'payout', label: '機械割 (%)' }
+  ];
+
+  document.getElementById('specEditorTable').innerHTML = `
+    <thead><tr><th>項目</th><th>設1</th><th>設2</th><th>設3</th><th>設4</th><th>設5</th><th>設6</th></tr></thead>
+    <tbody>
+      ${fields.map(f => `
+        <tr>
+          <td style="text-align:left;font-weight:700;white-space:nowrap;">${f.label}</td>
+          ${[0,1,2,3,4,5].map(i => `
+            <td><input type="number" step="0.01" id="sp_${f.key}_${i}" value="${m[f.key][i]}"></td>
+          `).join('')}
+        </tr>
+      `).join('')}
+    </tbody>`;
+}
+
+function renderSpecEditorTogglesOnly() {
+  document.getElementById('specEditorDefaultToggles').innerHTML = FACTOR_DEFS.map(f => `
+    <button class="chip-btn green ${editingSpecToggles[f.key] ? 'active' : ''}" onclick="toggleSpecEditorDefault('${f.key}')">
+      標準:${editingSpecToggles[f.key] ? 'ON' : 'OFF'} ${f.label}
+    </button>
+  `).join('');
+}
+
+function toggleSpecEditorDefault(key) {
+  editingSpecToggles[key] = !editingSpecToggles[key];
+  renderSpecEditorTogglesOnly();
+}
+
+function saveSpecEditor() {
+  const mCode = document.getElementById('editSpecMachine').value;
+  const fields = ['big', 'reg', 'soloReg', 'cherryReg', 'soloBig', 'cherryBig', 'grape', 'cherry', 'payout'];
+  const updated = { defaults: Object.assign({}, editingSpecToggles) };
+
+  fields.forEach(f => {
+    updated[f] = [0,1,2,3,4,5].map(i => {
+      const v = parseFloat(document.getElementById(`sp_${f}_${i}`).value);
+      return (!isNaN(v) && v > 0) ? v : MACHINES[mCode][f][i];
+    });
+  });
+
+  Object.assign(MACHINES[mCode], updated);
+  const savedAll = JSON.parse(localStorage.getItem('jug_v9_machine_custom') || '{}');
+  savedAll[mCode] = updated;
+  localStorage.setItem('jug_v9_machine_custom', JSON.stringify(savedAll));
+
+  if (curSlot().machineCode === mCode) {
+    curSlot().toggles = Object.assign({}, editingSpecToggles);
+    savePlayState();
+  }
+  renderPlayAll();
+  renderAnalyzeAll(false);
+  showToast(`🔧 ${MACHINES[mCode].short} のカスタム設定を保存しました`);
+}
+
+function resetMachineCustom() {
+  const mCode = document.getElementById('editSpecMachine').value;
+  if (!confirm(`${MACHINES[mCode].name} の確率と標準プリセットを初期値に戻しますか？`)) return;
+  MACHINES[mCode] = JSON.parse(JSON.stringify(DEFAULT_MACHINES[mCode]));
+  const savedAll = JSON.parse(localStorage.getItem('jug_v9_machine_custom') || '{}');
+  delete savedAll[mCode];
+  localStorage.setItem('jug_v9_machine_custom', JSON.stringify(savedAll));
+  renderSpecEditor();
+  renderPlayAll();
+  showToast('初期スペックに戻しました');
+}
+
+function saveDbConfig() {
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  const grp = document.getElementById('cfgGroup').value.trim() || 'GUNMA-DEMO';
+  localStorage.setItem('jug_sb_url', url);
+  localStorage.setItem('jug_sb_key', key);
+  localStorage.setItem('jug_group_code', grp);
+  hallLogsCache = {};
+  showToast('接続設定を保存しました。同期中...');
+  initSupabase();
 }
 
 function applyAdminUIState() {
@@ -929,937 +2607,25 @@ function applyAdminUIState() {
 
 function toggleAdminMode() {
   if (isAdmin) {
+    localStorage.removeItem('jug_admin_secret');
     sessionStorage.removeItem('jug_admin_secret');
     document.getElementById('adminSecretInput').value = '';
     applyAdminUIState();
-    switchTab('play', document.querySelector('.nav-item'));
-    showToast('一般利用者モードに戻りました');
+    switchTab('analyze', document.querySelector('.nav-item[data-tab="analyze"]'));
+    showToast('一般モードに戻りました');
     return;
   }
   const val = document.getElementById('adminSecretInput').value.trim();
   if (!val) return alert('管理者キーを入力してください。');
+  localStorage.setItem('jug_admin_secret', val);
   sessionStorage.setItem('jug_admin_secret', val);
   applyAdminUIState();
-  showToast('🛡️ 管理者モードが有効になりました（「管理」タブ解放）');
+  showToast('🛡️ 管理者モード有効（「管理」タブ解放）');
 }
 
-function setPlayMode(mode) {
-  playMode = mode;
-  document.getElementById('btnModeZero').classList.toggle('active', mode === 'zero');
-  document.getElementById('btnModeMid').classList.toggle('active', mode === 'mid');
-  const panel = document.getElementById('midStartPanel');
-  if (mode === 'mid') {
-    panel.classList.add('show');
-  } else {
-    panel.classList.remove('show');
-    document.getElementById('startG').value = 0;
-    document.getElementById('startBig').value = 0;
-    document.getElementById('startReg').value = 0;
-  }
-  recalcAll();
-}
-
-function toggleOverlapMode() {
-  useOverlapEst = !useOverlapEst;
-  recalcAll();
-  showToast(useOverlapEst ? '🍒 重複分離判別をONにしました' : '合算ボーナスのみ判別に切り替えました');
-}
-
-function onMachineManualChange() {
-  recalcAll();
-}
-
-function initSelectors() {
-  const hallSelectIds = ['playHall', 'pubHall', 'guideHallSelect', 'adminHallSelect'];
-  hallSelectIds.forEach(id => {
-    const sel = document.getElementById(id);
-    sel.innerHTML = GUNMA_HALLS.map(h => `<option value="${h.id}">[${h.area}] ${h.name}</option>`).join('');
-  });
-
-  const machineSelectIds = ['playMachine', 'pubMachine', 'adminMachineSelect'];
-  machineSelectIds.forEach(id => {
-    const sel = document.getElementById(id);
-    sel.innerHTML = Object.entries(MACHINES).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
-  });
-
-  if (!localStorage.getItem('jug_sb_url') && DEFAULT_SB_URL) {
-    localStorage.setItem('jug_sb_url', DEFAULT_SB_URL);
-  }
-  if (!localStorage.getItem('jug_sb_key') && DEFAULT_SB_KEY && !DEFAULT_SB_KEY.includes('ここに')) {
-    localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY);
-  }
-
-  document.getElementById('pubDate').value = getJstTodayStr();
-  document.getElementById('cfgUrl').value = localStorage.getItem('jug_sb_url') || DEFAULT_SB_URL;
-  document.getElementById('cfgKey').value = localStorage.getItem('jug_sb_key') || '';
-  document.getElementById('cfgGroup').value = getGroupCode();
-  document.getElementById('groupBadge').textContent = '部屋: ' + getGroupCode();
-}
-
-async function initSupabase() {
-  const url = (localStorage.getItem('jug_sb_url') || '').trim();
-  const key = (localStorage.getItem('jug_sb_key') || '').trim();
-  const badge = document.getElementById('dbStatusBadge');
-
-  if (!url || !key) {
-    badge.textContent = 'APIキー未設定';
-    badge.className = 'badge-db err';
-    return;
-  }
-  try {
-    sbClient = window.supabase.createClient(url, key);
-    const { data, error } = await sbClient.from('hall_unit_map').select('*');
-    if (error) throw error;
-    cachedUnitMap = {};
-    (data || []).forEach(row => {
-      cachedUnitMap[`${row.hall_id}:${row.unit_no}`] = row;
-    });
-    badge.textContent = `DB接続中 (${Object.keys(cachedUnitMap).length}台読込)`;
-    badge.className = 'badge-db ok';
-    onHallOrUnitChange(true);
-    renderHallGuide();
-    loadPlayLogsList();
-  } catch (e) {
-    console.error(e);
-    badge.textContent = 'DB接続エラー';
-    badge.className = 'badge-db err';
-  }
-}
-
-function saveDbConfig() {
-  const url = document.getElementById('cfgUrl').value.trim();
-  const key = document.getElementById('cfgKey').value.trim();
-  const grp = document.getElementById('cfgGroup').value.trim() || 'GUNMA-DEMO';
-  localStorage.setItem('jug_sb_url', url);
-  localStorage.setItem('jug_sb_key', key);
-  localStorage.setItem('jug_group_code', grp);
-  document.getElementById('groupBadge').textContent = '部屋: ' + grp;
-  showToast('接続設定を保存しました');
-  initSupabase();
-}
-
-// ==========================================
-// 4. 台番照合＆台番カルテ表示
-// ==========================================
-async function onHallOrUnitChange(preserveManualMachineOnInit = false) {
-  const hallId = document.getElementById('playHall').value;
-  const hall = GUNMA_HALLS.find(h => h.id === hallId);
-  if (hall) {
-    document.getElementById('exchangeRateLabel').textContent = `${hall.rate}枚交換`;
-  }
-  const unitNo = parseInt(document.getElementById('playUnitNo').value, 10);
-  const preview = document.getElementById('unitKartePreview');
-
-  if (!unitNo) {
-    preview.className = 'karte-box empty';
-    preview.textContent = '台番号を入力すると、公式マスタ機種と過去の台番カルテが表示されます。';
-    recalcAll();
-    return;
-  }
-
-  const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
-  let mapNoteHtml = '';
-  if (mapped && MACHINES[mapped.machine_code]) {
-    if (!preserveManualMachineOnInit) {
-      document.getElementById('playMachine').value = mapped.machine_code;
-    }
-    mapNoteHtml = `<div style="color:#93c5fd;font-weight:700;margin-bottom:4px;">✅ 公式マスタ一致: ${MACHINES[mapped.machine_code].name} ${mapped.area_note ? '(' + mapped.area_note + ')' : ''}</div>`;
-  } else {
-    mapNoteHtml = `<div style="color:var(--muted);margin-bottom:4px;">ℹ️ ${unitNo}番台は公式マスタ未登録（プルダウンで機種選択可）</div>`;
-  }
-
-  recalcAll();
-
-  if (!sbClient) {
-    preview.className = 'karte-box';
-    preview.innerHTML = mapNoteHtml + '<div>DB未接続のため過去カルテは非表示です。</div>';
-    return;
-  }
-
-  const { data: pubHist } = await sbClient
-    .from('public_unit_logs')
-    .select('*')
-    .eq('hall_id', hallId)
-    .eq('unit_no', unitNo)
-    .order('play_date', { ascending: false })
-    .limit(5);
-
-  if (!pubHist || pubHist.length === 0) {
-    preview.className = 'karte-box';
-    preview.innerHTML = mapNoteHtml + '<div style="color:var(--muted);">この台番の過去データ履歴はまだ登録されていません。</div>';
-    return;
-  }
-
-  const rowsHtml = pubHist.map(r => {
-    const comb = (r.big_count + r.reg_count) > 0 ? Math.round(r.total_games / (r.big_count + r.reg_count)) : '---';
-    const mName = MACHINES[r.machine_code] ? MACHINES[r.machine_code].name : r.machine_code;
-    const isHigh = (r.est_setting >= 5);
-    return `
-      <div class="karte-row">
-        <span><b>${r.play_date}</b> [${mName}]</span>
-        <span>${r.total_games}G B${r.big_count} R${r.reg_count} (1/${comb}) <span class="pill ${isHigh ? 'high' : ''}">予:設定${r.est_setting} (${r.high_prob}%)</span></span>
-      </div>`;
-  }).join('');
-
-  preview.className = 'karte-box';
-  preview.innerHTML = mapNoteHtml + rowsHtml;
-}
-
-// ==========================================
-// 5. 区間分離・排反ベイズ設定推測エンジン（4〜6段階設定対応・二重計上なし）
-// ==========================================
-function isUniformSpec(specArr, activeIndices) {
-  const vals = activeIndices.map(i => specArr[i]).filter(v => v !== null && v > 0);
-  if (vals.length <= 1) return true;
-  return (Math.max(...vals) - Math.min(...vals)) < 1e-6;
-}
-
-function calcBinomLL(games, count, probArr, activeIndices, reliability = 1.0) {
-  const ll = [0, 0, 0, 0, 0, 0];
-  if (!games || games <= 0) return ll;
-  const k = Math.max(0, count);
-  const rem = Math.max(0, games - k);
-  activeIndices.forEach(s => {
-    const p = Math.min(0.999999, Math.max(1e-7, probArr[s]));
-    ll[s] = (k * Math.log(p) + rem * Math.log(1 - p)) * reliability;
-  });
-  return ll;
-}
-
-function llToHighSupportScore(ll, activeIndices) {
-  const activeVals = activeIndices.map(s => ll[s]);
-  const maxLL = Math.max(...activeVals);
-  const probs = [0, 0, 0, 0, 0, 0];
-  let sumW = 0;
-  activeIndices.forEach(s => {
-    const w = Math.exp(ll[s] - maxLL);
-    probs[s] = w;
-    sumW += w;
-  });
-  activeIndices.forEach(s => { probs[s] = (probs[s] / sumW) * 100; });
-
-  // 有効設定における設定5・6の事前比率（6段階なら33.33%、1・2・5・6の4段階なら50.0%）を中立50%に正規化
-  const highIndices = activeIndices.filter(s => s >= 4);
-  if (highIndices.length === 0 || highIndices.length === activeIndices.length) return 50;
-  const priorHigh = (highIndices.length / activeIndices.length) * 100;
-  const rawHigh = highIndices.reduce((acc, s) => acc + probs[s], 0);
-
-  let score = 50;
-  if (rawHigh >= priorHigh) {
-    score = 50 + ((rawHigh - priorHigh) / (100 - priorHigh)) * 50;
-  } else {
-    score = (rawHigh / priorHigh) * 50;
-  }
-  return Math.max(0, Math.min(100, Math.round(score)));
-}
-
-/**
- * 汎用ベイズ設定推測
- * - 前任者区間(preG): 内訳不明のため合算BIG / 合算REG確率で評価
- * - 個人区間(myG):
- *     separateOverlap = true のとき「非重複BIG」「重複BIG」「非重複REG」「重複REG」に完全分離（二重カウントゼロ）
- *     separateOverlap = false のとき個人区間も合算BIG / 合算REG確率で評価
- */
-function calcBayesianSetting(
-  machineCode,
-  totalTableG,
-  totalTableBig,
-  totalTableReg,
-  myG,
-  myGrape,
-  myCherry,
-  myChBig = 0,
-  myChReg = 0,
-  myBig = null,
-  myReg = null,
-  separateOverlap = false
-) {
-  const m = MACHINES[machineCode] || MACHINES.my5;
-  const activeIndices = [];
-  for (let s = 0; s < 6; s++) {
-    if (m.big[s] !== null && m.reg[s] !== null) activeIndices.push(s);
-  }
-  const highIndices = activeIndices.filter(s => s >= 4);
-  const priorHighProb = Number(((highIndices.length / activeIndices.length) * 100).toFixed(1));
-
-  const effTableG = Math.max(totalTableG || 0, myG || 0);
-  if (effTableG <= 0) {
-    const initProbs = [0, 0, 0, 0, 0, 0];
-    activeIndices.forEach(s => { initProbs[s] = 100 / activeIndices.length; });
-    return { probs: initProbs, best: activeIndices[0] + 1, highProb: priorHighProb, factorStats: {}, activeIndices };
-  }
-
-  // 区間の切り分け
-  const effMyG = Math.max(0, Math.min(effTableG, myG || 0));
-  const preG = Math.max(0, effTableG - effMyG);
-
-  const actualMyBig = (myBig !== null && effMyG > 0) ? myBig : 0;
-  const actualMyReg = (myReg !== null && effMyG > 0) ? myReg : 0;
-  const preBig = (myBig !== null && effMyG > 0) ? Math.max(0, totalTableBig - actualMyBig) : totalTableBig;
-  const preReg = (myReg !== null && effMyG > 0) ? Math.max(0, totalTableReg - actualMyReg) : totalTableReg;
-
-  // 各設定の確率配列（1/分母）を構築
-  const pCombBig = [0,0,0,0,0,0];
-  const pCombReg = [0,0,0,0,0,0];
-  const pChBig   = [0,0,0,0,0,0];
-  const pChReg   = [0,0,0,0,0,0];
-  const pSoloBig = [0,0,0,0,0,0];
-  const pSoloReg = [0,0,0,0,0,0];
-  const pGrape   = [0,0,0,0,0,0];
-  const pCherry  = [0,0,0,0,0,0];
-
-  activeIndices.forEach(s => {
-    pCombBig[s] = 1 / m.big[s];
-    pCombReg[s] = 1 / m.reg[s];
-    pChBig[s]   = 1 / m.chBig[s];
-    pChReg[s]   = 1 / m.chReg[s];
-    // 非チェリー重複ボーナス確率 = 合算確率 - チェリー重複確率（恒等的に pSolo + pCh = pComb）
-    pSoloBig[s] = Math.max(1e-7, pCombBig[s] - pChBig[s]);
-    pSoloReg[s] = Math.max(1e-7, pCombReg[s] - pChReg[s]);
-    pGrape[s]   = 1 / m.grape[s];
-    pCherry[s]  = 1 / m.cherry[s];
-  });
-
-  let llRegBase = [0,0,0,0,0,0];
-  let llBigBase = [0,0,0,0,0,0];
-  let llChReg   = [0,0,0,0,0,0];
-  let llChBig   = [0,0,0,0,0,0];
-
-  if (effMyG > 0 && myBig !== null && myReg !== null && separateOverlap) {
-    // 前任者区間（合算）＋ 個人区間（非重複と重複に完全分離）
-    const llPreB = calcBinomLL(preG, preBig, pCombBig, activeIndices);
-    const llPreR = calcBinomLL(preG, preReg, pCombReg, activeIndices);
-
-    const soloB = Math.max(0, actualMyBig - myChBig);
-    const soloR = Math.max(0, actualMyReg - myChReg);
-    const llMySoloB = calcBinomLL(effMyG, soloB, pSoloBig, activeIndices);
-    const llMySoloR = calcBinomLL(effMyG, soloR, pSoloReg, activeIndices);
-
-    llChBig = calcBinomLL(effMyG, myChBig, pChBig, activeIndices);
-    llChReg = calcBinomLL(effMyG, myChReg, pChReg, activeIndices);
-
-    activeIndices.forEach(s => {
-      llBigBase[s] = llPreB[s] + llMySoloB[s];
-      llRegBase[s] = llPreR[s] + llMySoloR[s];
-    });
-  } else {
-    // 過去カルテ一括計算時、または重複分離OFF時は台全体を合算BIG・合算REGで純粋評価
-    llBigBase = calcBinomLL(effTableG, totalTableBig, pCombBig, activeIndices);
-    llRegBase = calcBinomLL(effTableG, totalTableReg, pCombReg, activeIndices);
-  }
-
-  // 小役（カウントされている場合のみ評価）
-  const llGrape = (effMyG > 0 && myGrape > 0)
-    ? calcBinomLL(effMyG, myGrape, pGrape, activeIndices, 1.0)
-    : [0,0,0,0,0,0];
-
-  const cherryUniform = isUniformSpec(m.cherry, activeIndices);
-  const llCherry = (effMyG > 0 && myCherry > 0 && !cherryUniform)
-    ? calcBinomLL(effMyG, myCherry, pCherry, activeIndices, m.cherryReliability || 0.35)
-    : [0,0,0,0,0,0];
-
-  const allLL = {
-    reg: llRegBase,
-    chReg: llChReg,
-    grape: llGrape,
-    big: llBigBase,
-    chBig: llChBig,
-    cherry: llCherry
-  };
-
-  const totalLL = [0, 0, 0, 0, 0, 0];
-  activeIndices.forEach(s => {
-    Object.values(allLL).forEach(arr => { totalLL[s] += arr[s]; });
-  });
-
-  const maxTotalLL = Math.max(...activeIndices.map(s => totalLL[s]));
-  const probs = [0, 0, 0, 0, 0, 0];
-  let sumW = 0;
-  activeIndices.forEach(s => {
-    const w = Math.exp(totalLL[s] - maxTotalLL);
-    probs[s] = w;
-    sumW += w;
-  });
-  activeIndices.forEach(s => { probs[s] = (probs[s] / sumW) * 100; });
-
-  // 各要素が有効設定間で生み出した対数尤度レンジ幅から情報寄与度（影響度%）を算出
-  let totalSpread = 0;
-  const spreads = {};
-  Object.entries(allLL).forEach(([k, arr]) => {
-    const vals = activeIndices.map(s => arr[s]);
-    const sp = Math.max(...vals) - Math.min(...vals);
-    spreads[k] = sp;
-    totalSpread += sp;
-  });
-
-  const factorStats = {};
-  Object.entries(allLL).forEach(([k, arr]) => {
-    factorStats[k] = {
-      highScore: llToHighSupportScore(arr, activeIndices),
-      impactPct: totalSpread > 1e-6 ? Math.round((spreads[k] / totalSpread) * 100) : 0
-    };
-  });
-
-  let bestS = activeIndices[0];
-  activeIndices.forEach(s => { if (probs[s] > probs[bestS]) bestS = s; });
-  const highProb = Number(highIndices.reduce((acc, s) => acc + probs[s], 0).toFixed(1));
-
-  return { probs, best: bestS + 1, highProb, factorStats, activeIndices, cherryUniform };
-}
-
-// ==========================================
-// 6. カウンター操作 ＆ 画面再計算
-// ==========================================
-function addCount(key, delta) {
-  counts[key] = Math.max(0, (counts[key] || 0) + delta);
-  if (key === 'big' && counts.big < counts.chBig) counts.chBig = counts.big;
-  if (key === 'reg' && counts.reg < counts.chReg) counts.chReg = counts.reg;
-  recalcAll();
-}
-
-function addCherryBonus(key, delta) {
-  if (delta > 0) {
-    counts[key] = (counts[key] || 0) + 1;
-    if (key === 'chBig') counts.big = (counts.big || 0) + 1;
-    if (key === 'chReg') counts.reg = (counts.reg || 0) + 1;
-  } else {
-    if ((counts[key] || 0) > 0) {
-      counts[key] -= 1;
-      if (key === 'chBig') counts.big = Math.max(0, (counts.big || 0) - 1);
-      if (key === 'chReg') counts.reg = Math.max(0, (counts.reg || 0) - 1);
-    }
-  }
-  recalcAll();
-}
-
-function resetCounter() {
-  if (!confirm('カウント・回転数・収支をリセットして次の台（新規記録モード）へ切り替えますか？')) return;
-  counts = { big: 0, reg: 0, chBig: 0, chReg: 0, grape: 0, cherry: 0 };
-  savedSessionMeta = { logId: null, hallId: '', unitNo: 0, playDate: '' };
-  document.getElementById('startG').value = 0;
-  document.getElementById('startBig').value = 0;
-  document.getElementById('startReg').value = 0;
-  document.getElementById('currentG').value = 0;
-  document.getElementById('investYen').value = 0;
-  document.getElementById('recoverCoins').value = 0;
-  recalcAll();
-  showToast('🔄 リセットしました（新規台モード）');
-}
-
-function updateMachineButtonLabels(machineCode) {
-  const m = MACHINES[machineCode] || MACHINES.my5;
-  const lb = m.labels || {};
-  document.getElementById('lblChBig').textContent = lb.chBig || '🍒 重複 BIG';
-  document.getElementById('lblChReg').textContent = lb.chReg || '🍒 重複 REG';
-  document.getElementById('lblGrape').textContent = lb.grape || '🍇 ぶどう';
-  document.getElementById('lblCherry').textContent = lb.cherry || '🍒 非重複チェリー';
-  document.getElementById('subCherry').textContent = lb.cherrySub || '非ペカ時のみタップ';
-
-  const tgl = document.getElementById('btnOverlapToggle');
-  tgl.textContent = useOverlapEst ? '🍒 重複分離判別: ON' : '🍒 重複分離判別: OFF(合算)';
-  tgl.classList.toggle('on', useOverlapEst);
-  document.getElementById('cardChBig').classList.toggle('disabled-look', !useOverlapEst);
-  document.getElementById('cardChReg').classList.toggle('disabled-look', !useOverlapEst);
-}
-
-function recalcAll() {
-  const machineCode = document.getElementById('playMachine').value || 'my5';
-  updateMachineButtonLabels(machineCode);
-
-  const startG = playMode === 'mid' ? (parseInt(document.getElementById('startG').value, 10) || 0) : 0;
-  const startBig = playMode === 'mid' ? (parseInt(document.getElementById('startBig').value, 10) || 0) : 0;
-  const startReg = playMode === 'mid' ? (parseInt(document.getElementById('startReg').value, 10) || 0) : 0;
-  const currentG = parseInt(document.getElementById('currentG').value, 10) || 0;
-
-  const myG = Math.max(0, currentG - startG);
-  const tableTotalG = Math.max(currentG, startG + myG);
-  const tableTotalBig = startBig + counts.big;
-  const tableTotalReg = startReg + counts.reg;
-
-  document.getElementById('myGamesDisp').value = `${myG} G`;
-
-  const hallId = document.getElementById('playHall').value;
-  const hall = GUNMA_HALLS.find(h => h.id === hallId) || { rate: 5.56 };
-  const invest = parseInt(document.getElementById('investYen').value, 10) || 0;
-  const recover = parseInt(document.getElementById('recoverCoins').value, 10) || 0;
-  const recoverYen = Math.floor((recover / hall.rate) * 100);
-  const profit = recoverYen - invest;
-  const pDisp = document.getElementById('profitDisp');
-  pDisp.value = `${profit >= 0 ? '+' : ''}${profit.toLocaleString()}円`;
-  pDisp.style.color = profit >= 0 ? 'var(--green)' : 'var(--accent)';
-
-  document.getElementById('valBig').textContent = counts.big;
-  document.getElementById('valReg').textContent = counts.reg;
-  document.getElementById('valChBig').textContent = counts.chBig;
-  document.getElementById('valChReg').textContent = counts.chReg;
-  document.getElementById('valGrape').textContent = counts.grape;
-  document.getElementById('valCherry').textContent = counts.cherry;
-
-  const soloBig = Math.max(0, counts.big - counts.chBig);
-  const soloReg = Math.max(0, counts.reg - counts.chReg);
-  document.getElementById('totalBigSub').textContent = `台累計: ${tableTotalBig}回 (個人非重複${soloBig})`;
-  document.getElementById('totalRegSub').textContent = `台累計: ${tableTotalReg}回 (個人非重複${soloReg})`;
-
-  document.getElementById('probBig').textContent = counts.big > 0 && myG > 0 ? `個人 1/${(myG / counts.big).toFixed(1)}` : '個人 1/---';
-  document.getElementById('probReg').textContent = counts.reg > 0 && myG > 0 ? `個人 1/${(myG / counts.reg).toFixed(1)}` : '個人 1/---';
-  document.getElementById('probChBig').textContent = counts.chBig > 0 && myG > 0 ? `1/${(myG / counts.chBig).toFixed(1)}` : '1/---';
-  document.getElementById('probChReg').textContent = counts.chReg > 0 && myG > 0 ? `1/${(myG / counts.chReg).toFixed(1)}` : '1/---';
-  document.getElementById('probGrape').textContent = counts.grape > 0 && myG > 0 ? `1/${(myG / counts.grape).toFixed(2)}` : '1/---';
-  document.getElementById('probCherry').textContent = counts.cherry > 0 && myG > 0 ? `1/${(myG / counts.cherry).toFixed(1)}` : '1/---';
-
-  const totalTableBonus = tableTotalBig + tableTotalReg;
-  document.getElementById('combProbBadge').textContent = totalTableBonus > 0 && tableTotalG > 0
-    ? `台合算 1/${(tableTotalG / totalTableBonus).toFixed(1)}`
-    : '台合算 1/---';
-
-  const est = calcBayesianSetting(
-    machineCode,
-    tableTotalG,
-    tableTotalBig,
-    tableTotalReg,
-    myG,
-    counts.grape,
-    counts.cherry,
-    counts.chBig,
-    counts.chReg,
-    counts.big,
-    counts.reg,
-    useOverlapEst
-  );
-  window._lastEst = est;
-
-  // 有効設定のみバーを表示（4段階設定機で存在しない設定3・4は出さない）
-  const barsHtml = est.activeIndices.map(idx => {
-    const p = est.probs[idx];
-    return `
-      <div class="est-row">
-        <div class="est-s">設定${idx + 1}</div>
-        <div class="est-bar-bg"><div class="est-bar-fill ${idx >= 4 ? 'high' : ''}" style="width:${p.toFixed(1)}%"></div></div>
-        <div class="est-pct">${p.toFixed(1)}%</div>
-      </div>
-    `;
-  }).join('');
-  document.getElementById('settingBars').innerHTML = barsHtml;
-
-  renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, soloBig, soloReg, est);
-  updateSaveSyncStatusUI();
-  persistActiveSession();
-}
-
-// ==========================================
-// 6-B. 設定推測詳細タブの描画
-// ==========================================
-function getNearestSettingLabel(actualDenom, specArr, activeIndices) {
-  if (!actualDenom || actualDenom <= 0) return '未計測';
-  const rAct = 1 / actualDenom;
-  let bestS = activeIndices[0] + 1;
-  let minDiff = Infinity;
-  activeIndices.forEach(idx => {
-    const d = specArr[idx];
-    if (!d) return;
-    const diff = Math.abs((1 / d) - rAct);
-    if (diff < minDiff) { minDiff = diff; bestS = idx + 1; }
-  });
-  const minSpec = specArr[activeIndices[activeIndices.length - 1]];
-  const maxSpec = specArr[activeIndices[0]];
-  if (minSpec && actualDenom <= minSpec) return '設定6域以上';
-  if (maxSpec && actualDenom >= maxSpec) return '設定1域以下';
-  return `設定${bestS}近似`;
-}
-
-function renderEstimationDetail(machineCode, tableTotalG, tableTotalBig, tableTotalReg, myG, soloBig, soloReg, est) {
-  const m = MACHINES[machineCode] || MACHINES.my5;
-  const lb = m.labels || {};
-  document.getElementById('detailMachineBadge').textContent = m.name;
-
-  const bonusG = Math.max(tableTotalG, myG);
-  const midIdx = est.activeIndices[Math.floor(est.activeIndices.length / 2)];
-  const minIdx = est.activeIndices[0];
-  const maxIdx = est.activeIndices[est.activeIndices.length - 1];
-
-  const items = [
-    {
-      key: 'reg',
-      tier: 'core', tierLabel: '主軸', badgeClass: 'w-core',
-      title: useOverlapEst && myG > 0 ? 'REG（前任合算＋個人非重複REG）' : 'REG確率（台累計合算）',
-      games: bonusG, count: tableTotalReg, spec: m.reg, digits: 1,
-      extraNote: (useOverlapEst && myG > 0) ? ` [個人非重複:${soloReg}]` : ''
-    },
-    {
-      key: 'chReg',
-      tier: 'core', tierLabel: '主軸', badgeClass: 'w-core',
-      title: `${lb.chReg || '🍒 重複 REG'}（個人区間）`,
-      games: useOverlapEst ? myG : 0, count: counts.chReg, spec: m.chReg, digits: 1,
-      disabledMsg: !useOverlapEst ? '重複分離OFF中' : null
-    },
-    {
-      key: 'grape',
-      tier: 'core', tierLabel: '主軸', badgeClass: 'w-core',
-      title: `${lb.grape || '🍇 ぶどう'}確率（個人区間）`,
-      games: myG, count: counts.grape, spec: m.grape, digits: 2
-    },
-    {
-      key: 'big',
-      tier: 'sub', tierLabel: '補助', badgeClass: 'w-sub',
-      title: useOverlapEst && myG > 0 ? 'BIG（前任合算＋個人非重複BIG）' : 'BIG確率（台累計合算）',
-      games: bonusG, count: tableTotalBig, spec: m.big, digits: 1,
-      extraNote: (useOverlapEst && myG > 0) ? ` [個人非重複:${soloBig}]` : ''
-    },
-    {
-      key: 'chBig',
-      tier: 'ref', tierLabel: '微差', badgeClass: 'w-ref',
-      title: `${lb.chBig || '🍒 重複 BIG'}（個人区間）`,
-      games: useOverlapEst ? myG : 0, count: counts.chBig, spec: m.chBig, digits: 1,
-      disabledMsg: !useOverlapEst ? '重複分離OFF中' : null
-    },
-    {
-      key: 'cherry',
-      tier: 'ref', tierLabel: '参考', badgeClass: 'w-ref',
-      title: `${lb.cherry || '🍒 非重複チェリー'}（個人区間）`,
-      games: myG, count: counts.cherry, spec: m.cherry, digits: 1,
-      isUniform: est.cherryUniform
-    }
-  ];
-
-  const sumBox = document.getElementById('detailSummaryBox');
-  if (bonusG <= 0 && myG <= 0) {
-    sumBox.innerHTML = '「🎰 実戦」タブで回転数とカウントを入力すると、各要素の統計的高設定支持度と情報寄与度（影響度%）が表示されます。';
-  } else {
-    sumBox.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span>最有力推測: <b style="color:var(--blue);font-size:14px;">設定${est.best}</b> (${est.probs[est.best - 1].toFixed(1)}%)</span>
-        <span>設定5・6期待度: <b style="color:${est.highProb >= 50 ? 'var(--accent)' : 'var(--text)'};font-size:14px;">${est.highProb}%</b></span>
-      </div>
-      <div style="color:var(--muted);font-size:11px;margin-top:3px;">台総回転: ${tableTotalG}G ／ 個人回転: ${myG}G（バー50%＝事前中立）</div>
-    `;
-  }
-
-  const container = document.getElementById('factorBarsContainer');
-  container.innerHTML = items.map(it => {
-    const st = (est.factorStats && est.factorStats[it.key]) || { highScore: 50, impactPct: 0 };
-    const actualDenom = (it.games > 0 && it.count > 0) ? (it.games / it.count) : 0;
-
-    let actualStr = '未入力';
-    if (it.disabledMsg) {
-      actualStr = it.disabledMsg;
-    } else if (actualDenom > 0) {
-      actualStr = `1/${actualDenom.toFixed(it.digits)} (${it.count}回/${it.games}G)${it.extraNote || ''}`;
-    } else if (it.games > 0) {
-      actualStr = `0回 / ${it.games}G${it.extraNote || ''}`;
-    }
-
-    if (it.isUniform) {
-      return `
-        <div class="factor-card ref-factor">
-          <div class="factor-head">
-            <div class="factor-name"><span class="weight-tag w-ref">共通</span>${it.title}</div>
-            <span class="impact-badge">影響度: 0%</span>
-          </div>
-          <div class="factor-prob-row">
-            <span>実測: <b>${actualStr}</b></span>
-            <span class="pill">全設定共通 (1/${it.spec[minIdx]}・判別対象外)</span>
-          </div>
-          <div class="prox-bar-wrap">
-            <div class="prox-bar-fill neutral" style="width:50%"></div>
-          </div>
-        </div>
-      `;
-    }
-
-    const nearest = it.disabledMsg ? '合算側で評価' : getNearestSettingLabel(actualDenom, it.spec, est.activeIndices);
-    const isHigh = st.highScore >= 70;
-
-    return `
-      <div class="factor-card ${it.tier === 'core' ? 'core' : it.tier === 'sub' ? 'sub-factor' : 'ref-factor'}">
-        <div class="factor-head">
-          <div class="factor-name">
-            <span class="weight-tag ${it.badgeClass}">${it.tierLabel}</span>${it.title}
-          </div>
-          <span class="impact-badge ${st.impactPct >= 25 ? 'strong' : ''}">影響度: ${st.impactPct}%</span>
-        </div>
-        <div class="factor-prob-row">
-          <span>実測: <b>${actualStr}</b></span>
-          <span class="pill ${isHigh ? 'high' : ''}">${nearest} (支持度 ${st.highScore}%)</span>
-        </div>
-        <div class="prox-bar-wrap">
-          <div class="prox-bar-fill ${it.disabledMsg ? 'neutral' : ''}" style="width:${st.highScore}%"></div>
-        </div>
-        <div class="prox-scale">
-          <span>設定${minIdx + 1} (1/${it.spec[minIdx]})</span>
-          <span>設定${midIdx + 1} (1/${it.spec[midIdx]})</span>
-          <span>設定${maxIdx + 1} (1/${it.spec[maxIdx]})</span>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  const fmtCell = (v, roundInt = false) => (v === null || v === undefined) ? '<td style="color:var(--muted);">—</td>' : `<td>1/${roundInt ? Math.round(v) : v}</td>`;
-  const specTbl = document.getElementById('machineSpecTable');
-  specTbl.innerHTML = `
-    <thead>
-      <tr>
-        <th style="text-align:left;">要素</th>
-        <th>設定1</th><th>設定2</th><th>設定3</th><th>設定4</th><th>設定5</th><th style="color:#fca5a5;">設定6</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr><td style="text-align:left;">BIG(合算)</td>${m.big.map(v => fmtCell(v)).join('')}</tr>
-      <tr><td style="text-align:left;">REG(合算)</td>${m.reg.map(v => fmtCell(v)).join('')}</tr>
-      <tr><td style="text-align:left;">重複REG</td>${m.chReg.map(v => fmtCell(v, true)).join('')}</tr>
-      <tr><td style="text-align:left;">重複BIG</td>${m.chBig.map(v => fmtCell(v, true)).join('')}</tr>
-      <tr><td style="text-align:left;">${(lb.grape || 'ぶどう').replace(/^[^\s]+\s/, '')}</td>${m.grape.map(v => fmtCell(v)).join('')}</tr>
-      <tr><td style="text-align:left;">${(lb.cherry || '非重複チェリー').replace(/^[^\s]+\s/, '')}</td>${m.cherry.map(v => fmtCell(v)).join('')}</tr>
-    </tbody>
-  `;
-}
-
-// ==========================================
-// 7. 実戦保存（同一セッション上書き更新対応）＆ 店舗情報
-// ==========================================
-async function savePlayLog() {
-  if (!sbClient) return alert('先に「収支/設定」タブからSupabase接続設定を保存してください。');
-  const hallId = document.getElementById('playHall').value;
-  const hall = GUNMA_HALLS.find(h => h.id === hallId) || { rate: 5.56 };
-  const unitNo = parseInt(document.getElementById('playUnitNo').value, 10) || 0;
-  const machineCode = document.getElementById('playMachine').value;
-  const startG = playMode === 'mid' ? (parseInt(document.getElementById('startG').value, 10) || 0) : 0;
-  const currentG = parseInt(document.getElementById('currentG').value, 10) || 0;
-  const myG = Math.max(0, currentG - startG);
-  const invest = parseInt(document.getElementById('investYen').value, 10) || 0;
-  const recover = parseInt(document.getElementById('recoverCoins').value, 10) || 0;
-  const profit = Math.floor((recover / hall.rate) * 100) - invest;
-  const est = window._lastEst || { best: 1, highProb: 0 };
-  const todayJst = getJstTodayStr();
-
-  const modeNote = playMode === 'mid' ? `途中(${startG}G〜)` : '朝イチ0G〜';
-  const chNote = (counts.chBig > 0 || counts.chReg > 0) ? ` 重複B${counts.chBig}/R${counts.chReg}` : '';
-
-  const payload = {
-    group_code: getGroupCode(),
-    user_id: deviceUserId,
-    play_date: todayJst,
-    hall_id: hallId,
-    unit_no: unitNo,
-    machine_code: machineCode,
-    my_games: myG,
-    big_count: counts.big,
-    reg_count: counts.reg,
-    grape_count: counts.grape,
-    cherry_count: counts.cherry,
-    invest_yen: invest,
-    recover_coins: recover,
-    profit_yen: profit,
-    est_setting: est.best,
-    high_prob: est.highProb,
-    memo: modeNote + chNote
-  };
-
-  const canOverwrite =
-    savedSessionMeta.logId &&
-    savedSessionMeta.hallId === hallId &&
-    savedSessionMeta.unitNo === unitNo &&
-    savedSessionMeta.playDate === todayJst;
-
-  if (canOverwrite) {
-    const { data, error } = await sbClient
-      .from('play_logs')
-      .update(payload)
-      .eq('id', savedSessionMeta.logId)
-      .select('id');
-
-    if (error) return alert('上書き保存エラー: ' + error.message);
-    if (data && data.length > 0) {
-      showToast('☁️ 実戦データを最新状態に上書き更新しました！');
-      updateSaveSyncStatusUI();
-      persistActiveSession();
-      loadPlayLogsList();
-      return;
-    }
-  }
-
-  // 初回保存、または別台・別日に変わった場合は新規INSERT
-  const { data: insData, error: insErr } = await sbClient
-    .from('play_logs')
-    .insert(payload)
-    .select('id')
-    .single();
-
-  if (insErr) return alert('保存エラー: ' + insErr.message);
-
-  if (insData && insData.id) {
-    savedSessionMeta = {
-      logId: insData.id,
-      hallId: hallId,
-      unitNo: unitNo,
-      playDate: todayJst
-    };
-  }
-  updateSaveSyncStatusUI();
-  persistActiveSession();
-  showToast('☁️ 新規実戦データと収支をDB保存しました！');
-  loadPlayLogsList();
-}
-
-async function renderHallGuide() {
-  const hallId = document.getElementById('guideHallSelect').value;
-  const hall = GUNMA_HALLS.find(h => h.id === hallId);
-  if (!hall) return;
-
-  const units = Object.values(cachedUnitMap)
-    .filter(u => u.hall_id === hallId)
-    .sort((a, b) => a.unit_no - b.unit_no);
-
-  let mapSummary = '<span style="color:var(--muted);">公式台番マスタ未登録</span>';
-  if (units.length > 0) {
-    const grouped = {};
-    units.forEach(u => {
-      const mName = MACHINES[u.machine_code] ? MACHINES[u.machine_code].name : u.machine_code;
-      if (!grouped[mName]) grouped[mName] = [];
-      grouped[mName].push(u.unit_no);
-    });
-    mapSummary = Object.entries(grouped).map(([mName, list]) =>
-      `<div>・<b>${mName}</b>: ${list.length}台 (${list[0]}〜${list[list.length - 1]}番台)</div>`
-    ).join('');
-  }
-
-  document.getElementById('hallGuideDetail').innerHTML = `
-    <div style="background:var(--card-sub);padding:10px;border-radius:8px;font-size:12px;">
-      <div style="margin-bottom:4px;"><span class="pill">${hall.area}エリア</span> <span class="pill">${hall.rate}枚交換</span> <span class="pill high">特定日: ${hall.eventDays}</span></div>
-      <div style="margin:6px 0;">${hall.note}</div>
-      <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:6px;">
-        <div style="font-weight:700;color:#93c5fd;margin-bottom:3px;">📋 登録済み公式台番マスタ (${units.length}台)</div>
-        ${mapSummary}
-      </div>
-    </div>
-  `;
-
-  loadHallPublicHistory();
-
-  if (sbClient) {
-    const { data } = await sbClient
-      .from('hall_memos')
-      .select('memo_text')
-      .eq('group_code', getGroupCode())
-      .eq('hall_id', hallId)
-      .maybeSingle();
-    document.getElementById('hallGroupMemo').value = data ? data.memo_text : '';
-  }
-}
-
-async function loadHallPublicHistory() {
-  if (!sbClient) return;
-  const hallId = document.getElementById('guideHallSelect').value;
-  const unitFilter = parseInt(document.getElementById('filterUnitInput').value, 10);
-  const highOnly = document.getElementById('filterHighOnly').value === 'high';
-  const el = document.getElementById('hallPublicHistoryList');
-
-  let query = sbClient
-    .from('public_unit_logs')
-    .select('*')
-    .eq('hall_id', hallId)
-    .order('play_date', { ascending: false })
-    .order('unit_no', { ascending: true })
-    .limit(50);
-
-  if (!isNaN(unitFilter)) query = query.eq('unit_no', unitFilter);
-  if (highOnly) query = query.gte('est_setting', 5);
-
-  const { data, error } = await query;
-  if (error || !data || data.length === 0) {
-    el.innerHTML = '<div style="color:var(--muted);padding:6px 0;">該当する過去データ履歴はまだありません。</div>';
-    return;
-  }
-
-  el.innerHTML = data.map(r => {
-    const m = MACHINES[r.machine_code];
-    const comb = (r.big_count + r.reg_count) > 0 ? Math.round(r.total_games / (r.big_count + r.reg_count)) : '---';
-    return `
-      <div class="karte-row" style="align-items:center;">
-        <div>
-          <div><b>${r.play_date}</b> ｜ <b>${r.unit_no}番台</b> <span style="color:var(--muted);">(${m ? m.name : r.machine_code})</span></div>
-          <div style="color:var(--muted);">${r.total_games}G / BB ${r.big_count} / RB ${r.reg_count} / 合算 1/${comb}</div>
-        </div>
-        <span class="pill ${r.est_setting >= 5 ? 'high' : ''}">予:設定${r.est_setting} (${r.high_prob}%)</span>
-      </div>`;
-  }).join('');
-}
-
-async function saveHallMemo() {
-  if (!sbClient) return alert('DB未接続です。');
-  const hallId = document.getElementById('guideHallSelect').value;
-  const memoText = document.getElementById('hallGroupMemo').value;
-  const { error } = await sbClient.from('hall_memos').upsert({
-    group_code: getGroupCode(),
-    hall_id: hallId,
-    memo_text: memoText,
-    updated_at: new Date().toISOString()
-  }, { onConflict: 'group_code,hall_id' });
-  if (error) return alert('メモ保存エラー: ' + error.message);
-  showToast('🔒 グループ攻略メモを保存しました');
-}
-
-async function loadPlayLogsList() {
-  if (!sbClient) return;
-  const grp = getGroupCode();
-  const { data, error } = await sbClient
-    .from('play_logs')
-    .select('*')
-    .eq('group_code', grp)
-    .order('created_at', { ascending: false })
-    .limit(40);
-
-  const sumEl = document.getElementById('summaryStats');
-  const listEl = document.getElementById('playLogsList');
-  if (error || !data || data.length === 0) {
-    sumEl.innerHTML = '';
-    listEl.innerHTML = '<div style="color:var(--muted);">このグループの実戦記録はまだありません。</div>';
-    return;
-  }
-
-  let totalProfit = 0;
-  let wins = 0;
-  data.forEach(d => {
-    totalProfit += (d.profit_yen || 0);
-    if ((d.profit_yen || 0) > 0) wins++;
-  });
-  const winRate = ((wins / data.length) * 100).toFixed(0);
-
-  sumEl.innerHTML = `
-    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
-      <div style="font-size:11px;color:var(--muted);">実戦数</div>
-      <div style="font-weight:800;font-size:15px;">${data.length}戦</div>
-    </div>
-    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
-      <div style="font-size:11px;color:var(--muted);">勝率</div>
-      <div style="font-weight:800;font-size:15px;">${winRate}%</div>
-    </div>
-    <div style="background:var(--card-sub);padding:8px;border-radius:8px;">
-      <div style="font-size:11px;color:var(--muted);">トータル収支</div>
-      <div style="font-weight:800;font-size:15px;color:${totalProfit >= 0 ? 'var(--green)' : 'var(--accent)'};">${totalProfit >= 0 ? '+' : ''}${totalProfit.toLocaleString()}円</div>
-    </div>
-  `;
-
-  listEl.innerHTML = data.map(d => {
-    const h = GUNMA_HALLS.find(x => x.id === d.hall_id);
-    const m = MACHINES[d.machine_code];
-    const gProb = d.grape_count > 0 && d.my_games > 0 ? `1/${(d.my_games / d.grape_count).toFixed(2)}` : '-';
-    return `
-      <div class="karte-row" style="align-items:center;">
-        <div>
-          <div><b>${d.play_date}</b> ${h ? h.name : d.hall_id} <b>${d.unit_no}番</b> <span style="font-size:10px;color:var(--muted);">(${d.memo || ''})</span></div>
-          <div style="color:var(--muted);">${m ? m.name : d.machine_code} | 個人${d.my_games}G B${d.big_count} R${d.reg_count} 小役${gProb}</div>
-        </div>
-        <div style="text-align:right;">
-          <div class="pill ${d.profit_yen >= 0 ? 'plus' : 'minus'}">${d.profit_yen >= 0 ? '+' : ''}${(d.profit_yen || 0).toLocaleString()}円</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;">予:設定${d.est_setting}</div>
-        </div>
-      </div>`;
-  }).join('');
-}
-
-// ==========================================
-// 8. 管理者専用：台カルテ登録＆公式マスタ更新
-// ==========================================
+// =========================================================
+// 11. TAB 4: 管理者専用（CSV一括インポート・重複自動整理・マスタ更新）
+// =========================================================
 function autoFillPublicMachine() {
   const hallId = document.getElementById('pubHall').value;
   const unitNo = parseInt(document.getElementById('pubUnitNo').value, 10);
@@ -1882,8 +2648,8 @@ async function saveSinglePublicLog() {
   const big = parseInt(document.getElementById('pubBig').value, 10) || 0;
   const reg = parseInt(document.getElementById('pubReg').value, 10) || 0;
 
-  if (!unitNo || !playDate) return alert('台番号と日付を入力してください。');
-  const est = calcBayesianSetting(machineCode, totalG, big, reg, 0, 0, 0, 0, 0, null, null, false);
+  if (!unitNo || !playDate) return alert('台番号と対象営業日を入力してください。');
+  const est = calcPublicBayesian(machineCode, totalG, big, reg);
 
   const row = [{
     group_code: 'OFFICIAL',
@@ -1903,7 +2669,10 @@ async function saveSinglePublicLog() {
     p_rows: row
   });
   if (error) return alert('⛔ 登録エラー: ' + error.message);
-  showToast(`✅ ${unitNo}番台の公式カルテを登録しました`);
+
+  delete hallLogsCache[hallId];
+  if (document.getElementById('anaHall').value === hallId) await reloadHallData(true);
+  showToast(`✅ #${unitNo} (${playDate}) を登録しました`);
 }
 
 async function saveBulkPublicLogs() {
@@ -1916,9 +2685,12 @@ async function saveBulkPublicLogs() {
   const defaultMachine = document.getElementById('pubMachine').value;
   const lines = document.getElementById('bulkCsvInput').value.trim().split('\n');
 
-  const rows = [];
+  // 同一CSV内の台番重複を後勝ちで整理
+  const rowMap = new Map();
   for (const line of lines) {
-    const parts = line.split(/[,\t\s]+/).map(s => s.trim()).filter(Boolean);
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const parts = trimmed.split(/[,\t\s]+/).map(s => s.trim()).filter(Boolean);
     if (parts.length < 4) continue;
     const unitNo = parseInt(parts[0], 10);
     const totalG = parseInt(parts[1], 10);
@@ -1927,10 +2699,15 @@ async function saveBulkPublicLogs() {
     if (isNaN(unitNo) || isNaN(totalG)) continue;
 
     const mapped = cachedUnitMap[`${hallId}:${unitNo}`];
-    const mCode = (mapped && MACHINES[mapped.machine_code]) ? mapped.machine_code : defaultMachine;
-    const est = calcBayesianSetting(mCode, totalG, big, reg, 0, 0, 0, 0, 0, null, null, false);
+    let mCode = (mapped && MACHINES[mapped.machine_code]) ? mapped.machine_code : null;
+    if (!mCode && hallLogsCache[hallId]) {
+      const prev = hallLogsCache[hallId].find(r => r.unit_no === unitNo);
+      if (prev && MACHINES[prev.machine_code]) mCode = prev.machine_code;
+    }
+    if (!mCode) mCode = defaultMachine;
 
-    rows.push({
+    const est = calcPublicBayesian(mCode, totalG, big, reg);
+    rowMap.set(unitNo, {
       group_code: 'OFFICIAL',
       play_date: playDate,
       hall_id: hallId,
@@ -1944,14 +2721,19 @@ async function saveBulkPublicLogs() {
     });
   }
 
-  if (rows.length === 0) return alert('有効な行がありません。「台番,総G,BB,RB」の形式で入力してください。');
+  const rows = Array.from(rowMap.values());
+  if (rows.length === 0) return alert('有効なデータ行がありません。「台番,総G,BB,RB」の形式で貼り付けてください。');
+
   const { error } = await sbClient.rpc('admin_upsert_public_logs', {
     p_admin_secret: secret,
     p_rows: rows
   });
   if (error) return alert('⛔ 一括登録エラー: ' + error.message);
+
   document.getElementById('bulkCsvInput').value = '';
-  showToast(`⚡ ${rows.length}台分の公式カルテを一括登録しました！`);
+  delete hallLogsCache[hallId];
+  if (document.getElementById('anaHall').value === hallId) await reloadHallData(true);
+  showToast(`⚡ ${rows.length}台分 (${playDate}) を一括登録しました！`);
 }
 
 async function adminUpdateUnitMap() {
@@ -1977,27 +2759,50 @@ async function adminUpdateUnitMap() {
     p_machine_code: machineCode,
     p_area_note: areaNote
   });
-
-  if (error) return alert('⛔ 更新拒否: ' + error.message);
-  showToast(`🛡️ 公式マスタを ${data.updated_units}台 更新しました！`);
-  initSupabase();
+  if (error) return alert('⛔ マスタ更新エラー: ' + error.message);
+  showToast(`🛡️ 公式台番マスタを ${data ? data.updated_units : (endUnit - startUnit + 1)}台 更新しました`);
+  await initSupabase();
 }
 
+// =========================================================
+// 12. 画面遷移・初期起動
+// =========================================================
 function switchTab(tabName, btn) {
   document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('tab-' + tabName).classList.add('active');
   if (btn) btn.classList.add('active');
-  if (tabName === 'detail') recalcAll();
-  if (tabName === 'halls') renderHallGuide();
+
+  if (tabName === 'analyze') renderAnalyzeAll(false);
+  if (tabName === 'play') renderPlayAll();
   if (tabName === 'settings') loadPlayLogsList();
 }
 
+function initSelectors() {
+  const hallOpts = GUNMA_HALLS.map(h => `<option value="${h.id}">[${h.area}] ${h.name}</option>`).join('');
+  ['anaHall', 'playHall', 'pubHall', 'adminHallSelect'].forEach(id => {
+    document.getElementById(id).innerHTML = hallOpts;
+  });
+
+  const machOpts = Object.entries(MACHINES).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
+  ['playMachine', 'pubMachine', 'adminMachineSelect', 'editSpecMachine'].forEach(id => {
+    document.getElementById(id).innerHTML = machOpts;
+  });
+  document.getElementById('anaMachine').innerHTML = `<option value="ALL">全機種・島通し表示</option>` + machOpts;
+
+  document.getElementById('pubDate').value = getJstDateStr();
+  document.getElementById('cfgUrl').value = localStorage.getItem('jug_sb_url') || 'https://ztwxerdoeazhcewgzwgp.supabase.co';
+  document.getElementById('cfgKey').value = localStorage.getItem('jug_sb_key') || '';
+  document.getElementById('cfgGroup').value = getGroupCode();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  loadCustomMachines();
+  loadPlayState();
   initSelectors();
-  restoreActiveSession();
   applyAdminUIState();
-  recalcAll();
+  renderSpecEditor();
+  renderPlayAll();
   initSupabase();
 });
 </script>
