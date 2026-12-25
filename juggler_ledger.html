@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GUNMA JUGGLER LEDGER | 群馬ジャグラー収支管理</title>
+<title>GUNMA JUGGLER LEDGER v9.4 | 群馬ジャグラー収支管理</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
@@ -28,23 +28,24 @@
     font-size: 14px; line-height: 1.4;
     user-select: none;
   }
-  input, select, textarea { user-select: text; }
+  input, select, textarea { user-select: text; font-family: inherit; }
 
-  /* ヘッダー */
   .top-bar {
     position: sticky; top: 0; z-index: 30;
     background: rgba(0, 0, 0, 0.92); backdrop-filter: blur(12px);
     padding: 12px 16px 8px;
     display: flex; justify-content: space-between; align-items: center;
   }
+  .top-side { display: flex; align-items: center; gap: 6px; min-width: 82px; }
+  .top-side.right { justify-content: flex-end; }
   .circle-btn {
     width: 38px; height: 38px; border-radius: 50%;
     background: var(--surface-2); border: 1px solid var(--border);
     color: var(--text); display: flex; align-items: center; justify-content: center;
-    font-size: 16px; cursor: pointer;
+    font-size: 16px; cursor: pointer; text-decoration: none;
   }
   .circle-btn.active { border-color: var(--gold); color: var(--gold); }
-  .top-title { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+  .top-title { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; text-align: center; }
   .sync-pill {
     font-size: 11px; padding: 3px 9px; border-radius: 999px;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
@@ -56,7 +57,6 @@
   .page { display: none; }
   .page.active { display: block; }
 
-  /* 月切り替えバー */
   .month-nav {
     display: flex; justify-content: space-between; align-items: center;
     padding: 8px 6px 12px;
@@ -67,23 +67,17 @@
   }
   .month-label { font-size: 17px; font-weight: 700; color: var(--gold); }
 
-  /* カレンダーグリッド */
   .cal-weekdays {
     display: grid; grid-template-columns: repeat(7, 1fr);
-    text-align: center; font-size: 12px; color: var(--muted);
-    padding-bottom: 8px;
+    text-align: center; font-size: 12px; color: var(--muted); padding-bottom: 8px;
   }
-  .cal-grid {
-    display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
-  }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
   .cal-cell {
     min-height: 54px; border-radius: 10px;
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: 6px 2px 4px; cursor: pointer; border: 1px solid transparent;
   }
-  .cal-cell.selected {
-    background: var(--surface-2); border-color: #3a3a42;
-  }
+  .cal-cell.selected { background: var(--surface-2); border-color: #3a3a42; }
   .cal-day { font-size: 15px; font-weight: 600; color: var(--text); }
   .cal-cell.selected .cal-day { color: var(--gold); font-weight: 800; }
   .cal-amt {
@@ -91,25 +85,18 @@
     font-variant-numeric: tabular-nums; letter-spacing: -0.3px;
   }
 
-  /* 月間トータルピル */
-  .month-total-wrap {
-    display: flex; justify-content: center; margin: 14px 0 12px;
-  }
+  .month-total-wrap { display: flex; justify-content: center; margin: 14px 0 12px; }
   .month-total-pill {
     background: var(--surface-2); border: 1px solid var(--border);
     padding: 7px 22px; border-radius: 999px;
     font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
   }
 
-  /* 選択日詳細カード */
   .day-header {
     display: flex; justify-content: space-between; align-items: center;
     padding: 6px 4px 8px; font-size: 16px; font-weight: 700;
   }
-  .card {
-    background: var(--surface); border-radius: 14px;
-    padding: 14px; margin-bottom: 12px;
-  }
+  .card { background: var(--surface); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
   .stat-row-card {
     display: flex; justify-content: space-between; align-items: center;
     padding: 8px 0; border-bottom: 1px solid var(--border);
@@ -120,11 +107,9 @@
   .mini-col-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .add-event-inline {
     display: flex; align-items: center; gap: 10px;
-    padding-top: 10px; color: var(--muted); font-size: 15px; font-weight: 600;
-    cursor: pointer;
+    padding-top: 10px; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer;
   }
 
-  /* フローティング ＋ ボタン */
   .fab-add {
     position: fixed; right: 18px; bottom: 96px; z-index: 35;
     width: 54px; height: 54px; border-radius: 50%;
@@ -134,15 +119,12 @@
     box-shadow: 0 6px 20px rgba(245, 184, 46, 0.35); cursor: pointer;
   }
 
-  /* リスト検索・ソート */
   .search-box {
     background: var(--surface-2); border-radius: 10px;
-    padding: 9px 12px; display: flex; align-items: center; gap: 8px;
-    margin-bottom: 8px;
+    padding: 9px 12px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
   }
   .search-box input {
-    background: none; border: none; color: var(--text); width: 100%;
-    font-size: 14px; outline: none;
+    background: none; border: none; color: var(--text); width: 100%; font-size: 14px; outline: none;
   }
   .list-meta {
     display: flex; justify-content: space-between; align-items: center;
@@ -150,11 +132,9 @@
   }
   .list-item {
     padding: 12px 4px; border-bottom: 1px solid var(--border);
-    display: flex; justify-content: space-between; align-items: center;
-    cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
   }
 
-  /* 収支表サマリー */
   .ledger-hero {
     text-align: center; font-size: 28px; font-weight: 800;
     margin: 6px 0 18px; font-variant-numeric: tabular-nums;
@@ -163,9 +143,7 @@
     display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
     margin-bottom: 10px; text-align: center; font-weight: 700; font-size: 14px;
   }
-  .ledger-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
-  }
+  .ledger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   .kv-row {
     display: flex; justify-content: space-between; padding: 6px 0;
     font-size: 14px; font-variant-numeric: tabular-nums;
@@ -174,16 +152,13 @@
   .kv-row .v { font-weight: 700; }
   .divider { height: 1px; background: var(--border); margin: 10px 0; }
 
-  /* チャート */
   .seg-control {
     display: grid; grid-template-columns: repeat(3, 1fr);
-    background: var(--surface-2); border-radius: 999px; padding: 3px;
-    margin-bottom: 14px;
+    background: var(--surface-2); border-radius: 999px; padding: 3px; margin-bottom: 14px;
   }
   .seg-btn {
     background: none; border: none; color: var(--text);
-    padding: 7px 4px; border-radius: 999px; font-size: 12px; font-weight: 700;
-    cursor: pointer;
+    padding: 7px 4px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
   }
   .seg-btn.active { background: var(--surface-3); color: #fff; }
   .bar-chart-area {
@@ -202,16 +177,13 @@
   .bar-neg-wrap { height: 50%; width: 100%; display: flex; align-items: flex-start; justify-content: center; }
   .bar-fill-pos { width: 72%; max-width: 24px; background: var(--recover); border-radius: 4px 4px 0 0; min-height: 2px; }
   .bar-fill-neg { width: 72%; max-width: 24px; background: var(--invest); border-radius: 0 0 4px 4px; min-height: 2px; }
-  .compare-bar {
-    height: 22px; border-radius: 5px; margin-top: 8px; transition: width 0.3s;
-  }
+  .compare-bar { height: 22px; border-radius: 5px; margin-top: 8px; transition: width 0.3s; }
   .detail-menu-item {
     display: flex; align-items: center; justify-content: space-between;
     padding: 13px 4px; border-bottom: 1px solid var(--border); cursor: pointer;
   }
   .detail-menu-item:last-child { border-bottom: none; }
 
-  /* 設定リスト */
   .settings-row {
     display: flex; align-items: center; justify-content: space-between;
     padding: 13px 2px; border-bottom: 1px solid var(--border);
@@ -224,7 +196,6 @@
     color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 13px; width: 100%;
   }
 
-  /* フローティングピル型ボトムナビ（スクショ完全準拠） */
   .bottom-dock {
     position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 40;
     max-width: 516px; margin: 0 auto;
@@ -240,20 +211,16 @@
     display: flex; flex-direction: column; align-items: center; gap: 2px;
     font-size: 10px; font-weight: 600; cursor: pointer;
   }
-  .dock-btn.active {
-    background: rgba(255,255,255,0.09); color: var(--gold);
-  }
+  .dock-btn.active { background: rgba(255,255,255,0.09); color: var(--gold); }
   .dock-ico { font-size: 17px; }
 
-  /* 新規イベント＆電卓テンキーモーダル */
   .modal-overlay {
     position: fixed; inset: 0; z-index: 60;
-    background: #000000; display: none; flex-direction: column;
+    background: #000000; display: none; flex-direction: column; overflow-y: auto;
   }
   .modal-overlay.open { display: flex; }
   .modal-head {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 16px;
+    display: flex; justify-content: space-between; align-items: center; padding: 12px 16px;
   }
   .btn-check-gold {
     width: 38px; height: 38px; border-radius: 50%;
@@ -262,42 +229,40 @@
   }
   .modal-hero-diff {
     text-align: center; font-size: 24px; font-weight: 800;
-    margin: 6px 0 12px; font-variant-numeric: tabular-nums;
+    margin: 4px 0 10px; font-variant-numeric: tabular-nums;
   }
   .amt-switch-pill {
     display: grid; grid-template-columns: 1fr 1fr;
     background: var(--surface); border-radius: 999px; padding: 4px;
-    margin: 0 14px 12px; border: 1px solid var(--border);
+    margin: 0 14px 10px; border: 1px solid var(--border);
   }
   .amt-tab {
-    padding: 10px 12px; border-radius: 999px; text-align: center;
-    font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer;
+    padding: 9px 10px; border-radius: 999px; text-align: center;
+    font-size: 13.5px; font-weight: 700; color: var(--muted); cursor: pointer;
   }
   .amt-tab.active { background: var(--surface-3); color: var(--text); }
   .modal-form-card {
-    background: var(--surface); border-radius: 14px;
-    margin: 0 14px; padding: 4px 14px;
+    background: var(--surface); border-radius: 14px; margin: 0 14px; padding: 4px 14px;
   }
   .modal-field {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 12px 0; border-bottom: 1px solid var(--border);
+    padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
   }
   .modal-field:last-child { border-bottom: none; }
   .keypad {
     margin-top: auto; background: var(--surface);
     border-top-left-radius: 20px; border-top-right-radius: 20px;
-    padding: 12px 10px max(14px, env(safe-area-inset-bottom));
+    padding: 10px 10px max(12px, env(safe-area-inset-bottom));
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   }
   .key-btn {
     background: var(--surface-3); border: none; border-radius: 10px;
-    color: #fff; padding: 11px 0; font-size: 20px; font-weight: 600;
+    color: #fff; padding: 10px 0; font-size: 20px; font-weight: 600;
     cursor: pointer; display: flex; flex-direction: column; align-items: center;
   }
   .key-btn:active { background: #3f3f46; }
   .key-sub { font-size: 9px; color: var(--muted); letter-spacing: 1px; height: 11px; }
 
-  /* サブモーダル（タグフィルタ・ドリルダウン・説明） */
   .sheet-backdrop {
     position: fixed; inset: 0; z-index: 70;
     background: rgba(0,0,0,0.75); display: none; align-items: flex-end;
@@ -317,9 +282,15 @@
 <!-- ==================== 1. カレンダー画面 ==================== -->
 <div id="page-calendar" class="page active">
   <div class="top-bar">
-    <button class="circle-btn" id="btnCloudSync" onclick="syncFromSupabase(true)" title="クラウド同期">☁️</button>
+    <div class="top-side">
+      <button class="circle-btn" id="btnCloudSync" onclick="syncFromSupabase(true)" title="クラウド同期">☁️</button>
+      <a href="tracker.html" class="circle-btn" title="実戦トラッカーへ">🎰</a>
+    </div>
     <div class="top-title" id="calHeaderMonth">2026年12月</div>
-    <button class="circle-btn" id="btnTagFilterCal" onclick="openTagFilter()">🏷️</button>
+    <div class="top-side right">
+      <a href="analyzer.html" class="circle-btn" title="台予想へ">📊</a>
+      <button class="circle-btn" id="btnTagFilterCal" onclick="openTagFilter()">🏷️</button>
+    </div>
   </div>
   <div class="container">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px 6px;">
@@ -360,7 +331,7 @@
   <div class="container">
     <div class="search-box">
       <span>🔍</span>
-      <input type="text" id="listSearchInput" placeholder="メモ・店舗・機種を検索" oninput="renderList()">
+      <input type="text" id="listSearchInput" placeholder="メモ・店舗・機種・台番を検索" oninput="renderList()">
     </div>
     <div class="month-nav">
       <button class="month-arrow" onclick="shiftMonth(-1)">‹</button>
@@ -425,9 +396,7 @@
     <div class="card">
       <div style="font-size:12px;color:var(--muted);">収支</div>
       <div style="font-size:24px;font-weight:800;margin:2px 0 8px;" id="chartNetVal">¥0</div>
-      <div class="bar-chart-area" id="chartBars">
-        <div class="zero-line"></div>
-      </div>
+      <div class="bar-chart-area" id="chartBars"><div class="zero-line"></div></div>
       <div id="chartAxisLabels" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding-top:4px;"></div>
 
       <div class="divider"></div>
@@ -450,50 +419,35 @@
       <div class="detail-menu-item" onclick="openChartDetail('monthly')">
         <div style="display:flex;align-items:center;gap:12px;">
           <span style="color:var(--gold);font-size:18px;">📊</span>
-          <div>
-            <div style="font-weight:700;">収支</div>
-            <div style="font-size:11px;color:var(--muted);">月間・年間の収支の詳細、回収率など</div>
-          </div>
+          <div><div style="font-weight:700;">収支</div><div style="font-size:11px;color:var(--muted);">月間・年間の収支の詳細、回収率など</div></div>
         </div>
         <span style="color:var(--muted);">›</span>
       </div>
       <div class="detail-menu-item" onclick="openChartDetail('cumulative')">
         <div style="display:flex;align-items:center;gap:12px;">
           <span style="color:var(--gold);font-size:18px;">📈</span>
-          <div>
-            <div style="font-weight:700;">累積収支</div>
-            <div style="font-size:11px;color:var(--muted);">これまでの収支の累計（合計）チャート</div>
-          </div>
+          <div><div style="font-weight:700;">累積収支</div><div style="font-size:11px;color:var(--muted);">これまでの収支の累計（合計）チャート</div></div>
         </div>
         <span style="color:var(--muted);">›</span>
       </div>
       <div class="detail-menu-item" onclick="openChartDetail('tag_rank')">
         <div style="display:flex;align-items:center;gap:12px;">
           <span style="color:var(--gold);font-size:18px;">🏆</span>
-          <div>
-            <div style="font-weight:700;">タグランキング（店舗・機種別）</div>
-            <div style="font-size:11px;color:var(--muted);">収支などのデータを並べて比較</div>
-          </div>
+          <div><div style="font-weight:700;">タグランキング（店舗・機種別）</div><div style="font-size:11px;color:var(--muted);">収支などのデータを並べて比較</div></div>
         </div>
         <span style="color:var(--muted);">›</span>
       </div>
       <div class="detail-menu-item" onclick="openChartDetail('tag_breakdown')">
         <div style="display:flex;align-items:center;gap:12px;">
           <span style="color:var(--gold);font-size:18px;">🥧</span>
-          <div>
-            <div style="font-weight:700;">タグ内訳</div>
-            <div style="font-size:11px;color:var(--muted);">データの内訳を詳細表示</div>
-          </div>
+          <div><div style="font-weight:700;">タグ内訳</div><div style="font-size:11px;color:var(--muted);">データの内訳を詳細表示</div></div>
         </div>
         <span style="color:var(--muted);">›</span>
       </div>
       <div class="detail-menu-item" onclick="openChartDetail('events')">
         <div style="display:flex;align-items:center;gap:12px;">
           <span style="color:var(--gold);font-size:18px;">📅</span>
-          <div>
-            <div style="font-weight:700;">イベント数</div>
-            <div style="font-size:11px;color:var(--muted);">勝ち・負け等のイベント推移</div>
-          </div>
+          <div><div style="font-weight:700;">イベント数</div><div style="font-size:11px;color:var(--muted);">勝ち・負け等のイベント推移</div></div>
         </div>
         <span style="color:var(--muted);">›</span>
       </div>
@@ -516,7 +470,7 @@
         <input type="text" id="setSbUrl" class="input-dark">
       </div>
       <div style="margin-bottom:8px;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Supabase Legacy anon public key</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Supabase Anon / Publishable Key</div>
         <input type="password" id="setSbKey" class="input-dark" placeholder="eyJhbGci...">
       </div>
       <div style="margin-bottom:10px;">
@@ -566,7 +520,7 @@
       </div>
       <div class="settings-row">
         <div class="settings-left"><span class="settings-icon">⚙️</span>アプリのバージョン</div>
-        <span style="color:var(--muted);">v8.2 Sync</span>
+        <span style="color:var(--muted);">v9.4 Sync (31店舗対応)</span>
       </div>
     </div>
   </div>
@@ -581,12 +535,12 @@
   <button class="dock-btn" onclick="switchPage('settings', this)"><span class="dock-ico">⚙️</span>設定</button>
 </nav>
 
-<!-- ==================== 新規イベント＆電卓テンキーモーダル ==================== -->
+<!-- ==================== 新規・編集イベント＆電卓テンキーモーダル ==================== -->
 <div id="eventModal" class="modal-overlay">
   <div class="modal-head">
     <button class="circle-btn" onclick="closeEventModal()">✕</button>
     <div style="font-size:17px;font-weight:700;" id="modalTitle">新規イベント</div>
-    <button class="btn-check-gold" onclick="saveEventModal()">✓</button>
+    <button class="btn-check-gold" id="btnSaveModal" onclick="saveEventModal()">✓</button>
   </div>
 
   <div class="modal-hero-diff" id="modalHeroDiff">¥0</div>
@@ -606,22 +560,24 @@
       <input type="date" id="modalDate" class="input-dark" style="width:auto;border-radius:999px;padding:6px 12px;">
     </div>
     <div class="modal-field">
-      <span>タグ（店舗）</span>
-      <select id="modalHall" class="input-dark" style="width:65%;"></select>
+      <span>店舗</span>
+      <select id="modalHall" class="input-dark" style="width:68%;"></select>
     </div>
     <div class="modal-field">
-      <span>タグ（機種）</span>
-      <select id="modalMachine" class="input-dark" style="width:65%;"></select>
+      <span>機種</span>
+      <select id="modalMachine" class="input-dark" style="width:68%;"></select>
     </div>
     <div class="modal-field">
       <span>台番・メモ</span>
-      <input type="text" id="modalMemo" placeholder="例: 818番台 朝イチ0G〜" style="background:none;border:none;color:var(--text);text-align:right;width:65%;outline:none;">
+      <div style="display:flex;gap:6px;width:72%;justify-content:flex-end;">
+        <input type="number" id="modalUnitNo" placeholder="台番" inputmode="numeric" class="input-dark" style="width:78px;padding:6px 8px;text-align:center;">
+        <input type="text" id="modalMemo" placeholder="メモ（朝イチ等）" class="input-dark" style="flex:1;padding:6px 8px;">
+      </div>
     </div>
   </div>
 
-  <div style="text-align:center;margin-top:8px;" id="deleteEventWrap"></div>
+  <div style="text-align:center;margin:8px 0;" id="deleteEventWrap"></div>
 
-  <!-- 電卓テンキー -->
   <div class="keypad">
     <button class="key-btn" onclick="pressKey('1')">1<span class="key-sub"></span></button>
     <button class="key-btn" onclick="pressKey('2')">2<span class="key-sub">ABC</span></button>
@@ -638,175 +594,45 @@
   </div>
 </div>
 
-<!-- ==================== 汎用ボトムシート（タグフィルタ・チャート詳細・説明） ==================== -->
+<!-- ==================== 汎用ボトムシート ==================== -->
 <div id="sheetBackdrop" class="sheet-backdrop" onclick="if(event.target===this) closeSheet()">
   <div class="sheet-box" id="sheetContent"></div>
 </div>
 
 <script>
-// ==========================================
-// 0. デフォルトSupabase接続設定（トラッカーと完全共通）
-// ==========================================
 const DEFAULT_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
 const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA';
+const DEFAULT_GROUP_CODE = 'GUNMA-DEMO';
 
-const GUNMA_HALLS = [
-  { id: 'maruhan_maebashi_inter', name: 'マルハンメガシティ前橋インター' },
-  { id: 'dstation_maebashi_otone', name: "Super D'station前橋大利根店" },
-  { id: 'dstation_takasaki', name: "Super D'station高崎本店" },
-  { id: 'bigmarch_takasaki_oyagi', name: 'ビックマーチ高崎おおやぎ店' },
-  { id: 'maruhan_kuragano', name: 'マルハン倉賀野店' },
-  { id: 'bigmarch_isesaki', name: 'ビックマーチ伊勢崎店' },
-  { id: 'bigmarch_yattajima', name: 'ビックマーチ八斗島店' },
-  { id: 'maruhan_isesaki', name: 'マルハンメガシティ伊勢崎' },
-  { id: 'dstation_ota', name: "Super D'station太田店" },
-  { id: 'maruhan_ota_shindocho', name: 'マルハン太田新道町店' },
-  { id: 'other', name: 'その他店舗' }
-];
-
-const MACHINES = {
-  my5: 'マイジャグラーV',
-  my6: 'マイジャグラーVI',
-  gogo3: 'Sゴーゴージャグラー3KA',
-  neo_im: 'ネオアイムジャグラーEX',
-  funky2: 'ファンキージャグラー2',
-  happy3: 'ハッピージャグラーV Ⅲ',
-  girls_ss: 'ジャグラーガールズSS',
-  mr_jug: 'ミスタージャグラー',
-  ultra_miracle: 'ウルトラミラクルジャグラー',
-  hanabi_bt: '新ハナビ / BT技術介入機'
-};
-
-// ==========================================
-// 1. アプリ状態
-// ==========================================
-let sbClient = null;
-let allEvents = [];
-let viewYear = new Date().getFullYear();
-let viewMonth = new Date().getMonth() + 1;
-let selectedDateStr = new Date().toISOString().slice(0, 10);
-let filterTag = 'ALL';
-let listSort = 'date_desc';
-let chartRange = '12m';
-
-// モーダル編集状態
-let editingId = null;
-let activeAmtField = 'invest';
-let modalInvStr = '0';
-let modalRecStr = '0';
-
-let deviceUserId = localStorage.getItem('jug_user_id');
-if (!deviceUserId) {
-  deviceUserId = 'usr_' + Math.random().toString(36).slice(2, 10);
-  localStorage.setItem('jug_user_id', deviceUserId);
+function getJstDateObj(d = new Date()) {
+  return new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000);
 }
-
-function getGroupCode() {
-  return (localStorage.getItem('jug_group_code') || 'GUNMA-DEMO').trim();
-}
-
-function fmtYen(n, withPlus = false) {
-  const num = Math.round(Number(n) || 0);
-  if (num < 0) return `-¥${Math.abs(num).toLocaleString()}`;
+function getJstDateStr(d = new Date()) {
+  const jst = getJstDateObj(d);
+  return `${jst.getFullYear()}-${String(jst.getMonth() + 1).padStart(2, '0')}-${String(jst.getDate()).padStart(2, '0')}`; }  // トラッカー・アナライザーと統一した群馬31店舗＋その他マスタ（店舗別交換率付き） const GUNMA_HALLS = [ { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 4.6 }, { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 4.6 }, { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 4.6 }, { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 4.6 }, { id: 'dstation_ota', area: '太田', name: "スーパーD'ステーション太田店", rate: 4.6 }, { id: 'dstation_ota_yajima', area: '太田', name: "D'ステーション太田矢島店", rate: 4.6 }, { id: 'dstation_takasaki', area: '高崎', name: "スーパーD'ステーション高崎本店", rate: 4.6 }, { id: 'dstation_kuragano', area: '高崎', name: "スーパーD'ステーション倉賀野店", rate: 4.6 }, { id: 'dstation_kaneko', area: '高崎', name: "スーパーD'ステーション金古店", rate: 4.6 }, { id: 'dstation_maebashi_otone', area: '前橋', name: "スーパーD'ステーション前橋大利根店", rate: 4.6 }, { id: 'dstation_maebashi_wakamiya', area: '前橋', name: "D'ステーション前橋若宮店", rate: 4.6 }, { id: 'dstation_garden_maebashi', area: '前橋', name: "スーパーD'ステーションガーデン前橋店", rate: 4.6 }, { id: 'dstation_isesaki', area: '伊勢崎', name: "D'ステーション伊勢崎店", rate: 4.6 }, { id: 'dstation_omama', area: 'みどり', name: "スーパーD'ステーション大間々店", rate: 4.6 }, { id: 'dstation_tatebayashi', area: '館林', name: "D'ステーション館林店", rate: 4.6 }, { id: 'dstation_shibukawa_inter', area: '渋川', name: "D'ステーション渋川インター店", rate: 4.6 }, { id: 'dstation_numata', area: '沼田', name: "D'ステーション沼田店", rate: 4.6 }, { id: 'dstation_tomioka', area: '富岡', name: "D'ステーション富岡店", rate: 4.6 }, { id: 'dstation_annaka', area: '安中', name: "D'ステーション安中店", rate: 4.6 }, { id: 'dstation_nakanojo', area: '吾妻', name: "D'ステーション中之条店", rate: 4.6 }, { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.2 }, { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.2 }, { id: 'bigmarch_kiryu', area: 'みどり', name: 'ビックマーチ桐生店', rate: 5.2 }, { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.2 }, { id: 'ps_brand_isesaki', area: '伊勢崎', name: 'PSブランド伊勢崎店(47枚)', rate: 4.7 }, { id: 'ps_brand_ota', area: '太田', name: 'PSブランド太田店(20スロ)', rate: 5.0 }, { id: 'bigtsubame_takasaki', area: '高崎', name: 'ビックつばめ高崎店', rate: 4.6 }, { id: 'slot_sanei', area: '前橋', name: 'スロット サンエイ', rate: 4.6 }, { id: 'alive_ota', area: '太田', name: 'ALIVE 太田店', rate: 4.6 }, { id: 'asuka_yabuzuka', area: '太田', name: 'アスカ薮塚店', rate: 4.6 }, { id: 'ciao_numata', area: '沼田', name: 'チャオ 沼田店', rate: 4.6 }, { id: 'other', area: '他', name: 'その他店舗', rate: 4.6 } ];  const MACHINES = { my5: 'マイジャグラーV', my6: 'マイジャグラーVI', gogo3: 'Sゴーゴージャグラー3KA', neo_im: 'ネオアイムジャグラーEX', funky2: 'ファンキージャグラー2', happy3: 'ハッピージャグラーV Ⅲ', girls_ss: 'ジャグラーガールズSS', mr_jug: 'ミスタージャグラー', ultra_miracle: 'ウルトラミラクルジャグラー', hanabi_bt: '新ハナビ / BT技術介入機' };  let sbClient = null; let allEvents = []; const initJst = getJstDateObj(); let viewYear = initJst.getFullYear(); let viewMonth = initJst.getMonth() + 1; let selectedDateStr = getJstDateStr(); let filterTag = 'ALL'; let listSort = 'date_desc'; let chartRange = '12m';  let editingId = null; let activeAmtField = 'invest'; let modalInvStr = '0'; let modalRecStr = '0'; let isSubmittingModal = false;  let deviceUserId = localStorage.getItem('jug_user_id'); if (!deviceUserId) { deviceUserId = 'usr_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('jug_user_id', deviceUserId); }  function getSbUrl() { return (localStorage.getItem('jug_sb_url') \vert{}\vert{} DEFAULT_SB_URL).trim(); } function getSbKey() { return (localStorage.getItem('jug_sb_key') \vert{}\vert{} DEFAULT_SB_KEY).trim(); } function getGroupCode() { return (localStorage.getItem('jug_group_code') \vert{}\vert{} DEFAULT_GROUP_CODE).trim(); }  function getHallRate(hallId) { try { const custom = JSON.parse(localStorage.getItem('jug_v9_hall_rates') \vert{}\vert{} '{}'); if (custom[hallId] && custom[hallId] > 0) return Number(custom[hallId]); } catch (e) {} const h = GUNMA_HALLS.find(x => x.id === hallId); return h ? h.rate : 4.6; }  function fmtYen(n, withPlus = false) { const num = Math.round(Number(n) \vert{}\vert{} 0); if (num < 0) return `-¥${Math.abs(num).toLocaleString()}`;
   return `${withPlus && num > 0 ? '+' : ''}¥${num.toLocaleString()}`;
 }
-
 function fmtShortAmt(n) {
   const num = Math.round(Number(n) || 0);
   if (num === 0) return '0';
   return num > 0 ? `${num.toLocaleString()}` : `-${Math.abs(num).toLocaleString()}`;
 }
-
 function amtColor(n) {
   if (n > 0) return 'var(--recover)';
   if (n < 0) return 'var(--invest)';
   return 'var(--text)';
 }
 
-// ==========================================
-// 2. Supabase クラウド同期（トラッカーの play_logs と直結）
-// ==========================================
 function initConfig() {
-  if (!localStorage.getItem('jug_sb_url') && DEFAULT_SB_URL) {
-    localStorage.setItem('jug_sb_url', DEFAULT_SB_URL);
-  }
-  if (!localStorage.getItem('jug_sb_key') && DEFAULT_SB_KEY && !DEFAULT_SB_KEY.includes('ここに')) {
-    localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY);
-  }
-  document.getElementById('setSbUrl').value = localStorage.getItem('jug_sb_url') || DEFAULT_SB_URL;
-  document.getElementById('setSbKey').value = localStorage.getItem('jug_sb_key') || '';
+  document.getElementById('setSbUrl').value = getSbUrl();
+  document.getElementById('setSbKey').value = getSbKey();
   document.getElementById('setGroupCode').value = getGroupCode();
 
-  document.getElementById('modalHall').innerHTML = GUNMA_HALLS.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
-  document.getElementById('modalMachine').innerHTML = Object.entries(MACHINES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-
-  // ローカルキャッシュ先行読込
-  try {
-    const cached = JSON.parse(localStorage.getItem('jug_ledger_cache') || '[]');
-    if (Array.isArray(cached) && cached.length > 0) allEvents = cached;
-  } catch (e) {}
-}
-
-function saveCloudSettings() {
-  localStorage.setItem('jug_sb_url', document.getElementById('setSbUrl').value.trim());
-  localStorage.setItem('jug_sb_key', document.getElementById('setSbKey').value.trim());
-  localStorage.setItem('jug_group_code', document.getElementById('setGroupCode').value.trim() || 'GUNMA-DEMO');
-  syncFromSupabase(true);
-}
-
-async function syncFromSupabase(manual = false) {
-  const url = (localStorage.getItem('jug_sb_url') || '').trim();
-  const key = (localStorage.getItem('jug_sb_key') || '').trim();
-  const pill = document.getElementById('syncStatusPill');
-  const cloudBtn = document.getElementById('btnCloudSync');
-
-  if (!url || !key) {
-    pill.textContent = 'ローカル保存中';
-    pill.className = 'sync-pill';
-    renderAll();
-    return;
-  }
-
-  try {
-    sbClient = window.supabase.createClient(url, key);
-    const { data, error } = await sbClient
-      .from('play_logs')
-      .select('*')
-      .eq('group_code', getGroupCode())
-      .order('play_date', { ascending: false })
-      .order('created_at', { ascending: true });
-
-    if (error) throw error;
-
-    allEvents = (data || []).map(r => {
-      const inv = Number(r.invest_yen) || 0;
-      const diff = Number(r.profit_yen) || 0;
-      // 回収金額 = 投資 + 収支（または回収枚数から逆算）
-      const rec = Math.max(0, inv + diff);
-      const hObj = GUNMA_HALLS.find(x => x.id === r.hall_id);
-      const mName = MACHINES[r.machine_code] || r.machine_code || '';
-      return {
-        id: r.id,
-        date: r.play_date,
-        hallId: r.hall_id || 'other',
-        hallName: hObj ? hObj.name : (r.hall_id || '店舗未指定'),
-        machineCode: r.machine_code || 'my5',
-        machineName: mName,
-        unitNo: r.unit_no || 0,
-        invest: inv,
-        recover: rec,
-        profit: diff,
-        memo: r.memo || '',
-        myGames: r.my_games || 0,
-        big: r.big_count || 0,
-        reg: r.reg_count || 0,
-        estSetting: r.est_setting || 0,
-        createdAt: r.created_at || r.play_date
-      };
-    });
-
-    localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents));
-    pill.textContent = `同期済 (${allEvents.length}件)`;
+  document.getElementById('modalHall').innerHTML = GUNMA_HALLS.map(h =>
+    `<option value="${h.id}">${h.area !== '他' ? '[' + h.area + '] ' : ''}${h.name}</option>`
+  ).join('');
+  document.getElementById('modalMachine').innerHTML = Object.entries(MACHINES).map(([k, v]) =>
+    `<option value="${k}">${v}</option>` ).join('');  try { const cached = JSON.parse(localStorage.getItem('jug_ledger_cache') \vert{}\vert{} '[]'); if (Array.isArray(cached) && cached.length > 0) allEvents = cached; } catch (e) {} }  function saveCloudSettings() { const u = document.getElementById('setSbUrl').value.trim() \vert{}\vert{} DEFAULT_SB_URL; const k = document.getElementById('setSbKey').value.trim() \vert{}\vert{} DEFAULT_SB_KEY; const g = document.getElementById('setGroupCode').value.trim() \vert{}\vert{} DEFAULT_GROUP_CODE; localStorage.setItem('jug_sb_url', u); localStorage.setItem('jug_sb_key', k); localStorage.setItem('jug_group_code', g); syncFromSupabase(true); }  async function syncFromSupabase(manual = false) { const url = getSbUrl(); const key = getSbKey(); const pill = document.getElementById('syncStatusPill'); const cloudBtn = document.getElementById('btnCloudSync');  if (!url \vert{}\vert{} !key) { pill.textContent = 'ローカル保存中'; pill.className = 'sync-pill'; renderAll(); return; }  try { sbClient = window.supabase.createClient(url, key); const { data, error } = await sbClient .from('play_logs') .select('*') .eq('group_code', getGroupCode()) .order('play_date', { ascending: false }) .order('created_at', { ascending: true });  if (error) throw error;  const remoteEvents = (data \vert{}\vert{} []).map(r => { const inv = Number(r.invest_yen) \vert{}\vert{} 0; const diff = Number(r.profit_yen) \vert{}\vert{} 0; const rec = Math.max(0, inv + diff); const hObj = GUNMA_HALLS.find(x => x.id === r.hall_id); const mName = MACHINES[r.machine_code] \vert{}\vert{} r.machine_code \vert{}\vert{} ''; return { id: r.id, date: r.play_date, hallId: r.hall_id \vert{}\vert{} 'other', hallName: hObj ? hObj.name : (r.hall_id \vert{}\vert{} '店舗未指定'), machineCode: r.machine_code \vert{}\vert{} 'my5', machineName: mName, unitNo: r.unit_no \vert{}\vert{} 0, invest: inv, recover: rec, profit: diff, memo: r.memo \vert{}\vert{} '', myGames: r.my_games \vert{}\vert{} 0, big: r.big_count \vert{}\vert{} 0, reg: r.reg_count \vert{}\vert{} 0, estSetting: r.est_setting \vert{}\vert{} 0, createdAt: r.created_at \vert{}\vert{} r.play_date }; });  // 未送信のローカル作成データ(loc_)があれば保持して合流 const pendingLocals = allEvents.filter(e => String(e.id).startsWith('loc_')); allEvents = [...pendingLocals, ...remoteEvents];  localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); pill.textContent = `同期済 (${remoteEvents.length}件)`;
     pill.className = 'sync-pill ok';
     cloudBtn.classList.add('active');
     renderAll();
@@ -822,15 +648,11 @@ function getFilteredEvents() {
   if (filterTag === 'ALL') return allEvents;
   return allEvents.filter(e => e.hallId === filterTag || e.machineCode === filterTag);
 }
-
 function getMonthEvents(y, m) {
   const prefix = `${y}-${String(m).padStart(2, '0')}`;
   return getFilteredEvents().filter(e => (e.date || '').startsWith(prefix));
 }
 
-// ==========================================
-// 3. カレンダー描画
-// ==========================================
 function shiftMonth(delta) {
   viewMonth += delta;
   if (viewMonth > 12) { viewMonth = 1; viewYear++; }
@@ -847,29 +669,7 @@ function renderCalendar() {
 
   const weekStart = parseInt(document.getElementById('setWeekStart').value, 10) || 0;
   const daysHeader = weekStart === 1 ? ['月','火','水','木','金','土','日'] : ['日','月','火','水','木','金','土'];
-  document.getElementById('calWeekdays').innerHTML = daysHeader.map(d => `<div>${d}</div>`).join('');
-
-  const firstDay = new Date(viewYear, viewMonth - 1, 1).getDay();
-  const offset = weekStart === 1 ? (firstDay === 0 ? 6 : firstDay - 1) : firstDay;
-  const lastDate = new Date(viewYear, viewMonth, 0).getDate();
-
-  const mEvents = getMonthEvents(viewYear, viewMonth);
-  const dailyMap = {};
-  let monthProfit = 0;
-  mEvents.forEach(e => {
-    dailyMap[e.date] = (dailyMap[e.date] || 0) + e.profit;
-    monthProfit += e.profit;
-  });
-
-  const mTotalEl = document.getElementById('calMonthTotal');
-  mTotalEl.textContent = fmtYen(monthProfit);
-  mTotalEl.style.color = amtColor(monthProfit);
-
-  let html = '';
-  for (let i = 0; i < offset; i++) html += `<div></div>`;
-
-  for (let d = 1; d <= lastDate; d++) {
-    const dStr = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  document.getElementById('calWeekdays').innerHTML = daysHeader.map(d => `<div>${d}</div>`).join('');  const firstDay = new Date(viewYear, viewMonth - 1, 1).getDay(); const offset = weekStart === 1 ? (firstDay === 0 ? 6 : firstDay - 1) : firstDay; const lastDate = new Date(viewYear, viewMonth, 0).getDate();  const mEvents = getMonthEvents(viewYear, viewMonth); const dailyMap = {}; let monthProfit = 0; mEvents.forEach(e => { dailyMap[e.date] = (dailyMap[e.date] \vert{}\vert{} 0) + e.profit; monthProfit += e.profit; });  const mTotalEl = document.getElementById('calMonthTotal'); mTotalEl.textContent = fmtYen(monthProfit); mTotalEl.style.color = amtColor(monthProfit);  let html = ''; for (let i = 0; i < offset; i++) html += `<div></div>`; for (let d = 1; d <= lastDate; d++) { const dStr = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const hasData = Object.prototype.hasOwnProperty.call(dailyMap, dStr);
     const val = dailyMap[dStr] || 0;
     const isSel = dStr === selectedDateStr;
@@ -883,37 +683,16 @@ function renderCalendar() {
   renderSelectedDayCard();
 }
 
-function selectDay(dStr) {
-  selectedDateStr = dStr;
-  renderCalendar();
-}
+function selectDay(dStr) { selectedDateStr = dStr; renderCalendar(); }
 
 function renderSelectedDayCard() {
   const [y, m, d] = selectedDateStr.split('-').map(Number);
-  document.getElementById('selectedDayTitle').textContent = `${y}年${m}月${d}日`;
-
-  const order = document.getElementById('setSameDayOrder').value;
-  let dayEvs = getFilteredEvents().filter(e => e.date === selectedDateStr);
-  if (order === 'desc') dayEvs = [...dayEvs].reverse();
-
-  const dayTotal = dayEvs.reduce((acc, e) => acc + e.profit, 0);
-  const dtEl = document.getElementById('selectedDayTotal');
-  dtEl.textContent = fmtYen(dayTotal);
-  dtEl.style.color = amtColor(dayTotal);
-
-  const box = document.getElementById('selectedDayEvents');
-  if (dayEvs.length === 0) {
-    box.innerHTML = '';
-    return;
-  }
-
-  box.innerHTML = dayEvs.map(e => {
-    const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(2) + '%' : '---';
-    const subTag = `${e.hallName} / ${e.machineName}${e.unitNo ? ' (' + e.unitNo + '番)' : ''}`;
+  document.getElementById('selectedDayTitle').textContent = `${y}年${m}月${d}日`;  const order = document.getElementById('setSameDayOrder').value; let dayEvs = getFilteredEvents().filter(e => e.date === selectedDateStr); if (order === 'desc') dayEvs = [...dayEvs].reverse();  const dayTotal = dayEvs.reduce((acc, e) => acc + e.profit, 0); const dtEl = document.getElementById('selectedDayTotal'); dtEl.textContent = fmtYen(dayTotal); dtEl.style.color = amtColor(dayTotal);  const box = document.getElementById('selectedDayEvents'); if (dayEvs.length === 0) { box.innerHTML = ''; return; }  box.innerHTML = dayEvs.map(e => { const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(1) + '\%' : '---'; const gameTag = e.myGames > 0 ? ` [${e.myGames}G B${e.big} R${e.reg}]` : '';
+    const subTag = `${e.hallName} /${e.machineName}${e.unitNo ? ' (#' + e.unitNo + ')' : ''}${gameTag}`;
     return `
       <div class="stat-row-card" onclick="openEventModal('${e.id}')" style="cursor:pointer;">
         <div>
-          <div style="font-size:11px;color:var(--gold);margin-bottom:4px;">${subTag} ${e.memo ? '・' + e.memo : ''}</div>
+          <div style="font-size:11px;color:var(--gold);margin-bottom:4px;">${subTag}${e.memo ? '・' + e.memo : ''}</div>
           <div class="mini-cols">
             <div><div class="mini-col-label">投資金額</div><div class="mini-col-val c-inv">¥${e.invest.toLocaleString()}</div></div>
             <div><div class="mini-col-label">回収金額</div><div class="mini-col-val c-rec">¥${e.recover.toLocaleString()}</div></div>
@@ -925,9 +704,6 @@ function renderSelectedDayCard() {
   }).join('');
 }
 
-// ==========================================
-// 4. リスト描画
-// ==========================================
 function toggleSortOrder() {
   const modes = ['date_desc', 'date_asc', 'profit_desc', 'profit_asc'];
   const labels = { date_desc: '日付 ↓降順', date_asc: '日付 ↑昇順', profit_desc: '収支 ↓高い順', profit_asc: '収支 ↑低い順' };
@@ -947,7 +723,6 @@ function renderList() {
       String(e.unitNo || '').includes(q)
     );
   }
-
   evs = [...evs].sort((a, b) => {
     if (listSort === 'date_asc') return a.date.localeCompare(b.date);
     if (listSort === 'profit_desc') return b.profit - a.profit;
@@ -961,15 +736,14 @@ function renderList() {
     container.innerHTML = `<div style="text-align:center;color:var(--muted);padding:32px 0;">該当する実戦データがありません</div>`;
     return;
   }
-
   container.innerHTML = evs.map(e => {
     const [y, m, d] = e.date.split('-').map(Number);
-    const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(2) + '%' : '---';
+    const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(1) + '%' : '---';
     return `
       <div class="list-item" onclick="openEventModal('${e.id}')">
         <div>
           <div style="font-size:15px;font-weight:700;margin-bottom:2px;">${y}年${m}月${d}日</div>
-          <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">${e.hallName} ｜ ${e.machineName}${e.unitNo ? ' ' + e.unitNo + '番' : ''} ${e.memo ? '(' + e.memo + ')' : ''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">${e.hallName} ｜${e.machineName}${e.unitNo ? ' #' + e.unitNo : ''} ${e.memo ? '(' + e.memo + ')' : ''}</div>
           <div class="mini-cols">
             <div><div class="mini-col-label">投資金額</div><div class="mini-col-val c-inv">¥${e.invest.toLocaleString()}</div></div>
             <div><div class="mini-col-label">回収金額</div><div class="mini-col-val c-rec">¥${e.recover.toLocaleString()}</div></div>
@@ -981,33 +755,20 @@ function renderList() {
   }).join('');
 }
 
-// ==========================================
-// 5. 収支表（平均・中央値・勝率・回収率）描画
-// ==========================================
 function calcStats(arr) {
   if (!arr.length) return { sum: 0, max: 0, min: 0, avg: 0, med: 0 };
   const sorted = [...arr].sort((a, b) => a - b);
   const sum = sorted.reduce((a, b) => a + b, 0);
   const mid = Math.floor(sorted.length / 2);
   const med = sorted.length % 2 !== 0 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
-  return {
-    sum,
-    max: sorted[sorted.length - 1],
-    min: sorted[0],
-    avg: Math.round(sum / sorted.length),
-    med
-  };
+  return { sum, max: sorted[sorted.length - 1], min: sorted[0], avg: Math.round(sum / sorted.length), med };
 }
 
 function renderLedger() {
   const evs = getMonthEvents(viewYear, viewMonth);
-  const invArr = evs.map(e => e.invest);
-  const recArr = evs.map(e => e.recover);
-  const profArr = evs.map(e => e.profit);
-
-  const sInv = calcStats(invArr);
-  const sRec = calcStats(recArr);
-  const sProf = calcStats(profArr);
+  const sInv = calcStats(evs.map(e => e.invest));
+  const sRec = calcStats(evs.map(e => e.recover));
+  const sProf = calcStats(evs.map(e => e.profit));
 
   const hero = document.getElementById('ledgerNetHero');
   hero.textContent = fmtYen(sProf.sum);
@@ -1043,365 +804,4 @@ function renderLedger() {
       <div class="kv-row"><span class="k">負け</span><span class="v">${losses}回</span></div>
       <div class="kv-row"><span class="k">イベント数</span><span class="v">${evs.length}件</span></div>
       <div class="divider"></div>
-      <div class="kv-row"><span class="k">収支平均</span><span class="v" style="color:${amtColor(sProf.avg)}">${fmtYen(sProf.avg)}</span></div>
-      <div class="kv-row"><span class="k">収支中央値</span><span class="v" style="color:${amtColor(sProf.med)}">${fmtYen(sProf.med)}</span></div>
-    </div>
-  `;
-}
-
-// ==========================================
-// 6. チャート描画＆詳細ドリルダウン
-// ==========================================
-function setChartRange(r, btn) {
-  chartRange = r;
-  document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  const titles = { '7d': '過去7日間', '30d': '過去30日間', '12m': '過去12か月間' };
-  document.getElementById('chartRangeTitle').textContent = titles[r];
-  renderChart();
-}
-
-function renderChart() {
-  const filtered = getFilteredEvents();
-  const now = new Date();
-  let buckets = [];
-
-  if (chartRange === '12m') {
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const evs = filtered.filter(e => e.date.startsWith(key));
-      buckets.push({
-        label: `${d.getMonth() + 1}月`,
-        showLabel: (d.getMonth() + 1) % 3 === 1,
-        profit: evs.reduce((s, e) => s + e.profit, 0),
-        invest: evs.reduce((s, e) => s + e.invest, 0),
-        recover: evs.reduce((s, e) => s + e.recover, 0)
-      });
-    }
-  } else {
-    const days = chartRange === '7d' ? 7 : 30;
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
-      const evs = filtered.filter(e => e.date === key);
-      buckets.push({
-        label: `${d.getMonth() + 1}/${d.getDate()}`,
-        showLabel: days === 7 ? true : (i % 7 === 0),
-        profit: evs.reduce((s, e) => s + e.profit, 0),
-        invest: evs.reduce((s, e) => s + e.invest, 0),
-        recover: evs.reduce((s, e) => s + e.recover, 0)
-      });
-    }
-  }
-
-  const totalProf = buckets.reduce((s, b) => s + b.profit, 0);
-  const totalInv = buckets.reduce((s, b) => s + b.invest, 0);
-  const totalRec = buckets.reduce((s, b) => s + b.recover, 0);
-
-  const netEl = document.getElementById('chartNetVal');
-  netEl.textContent = fmtYen(totalProf);
-  netEl.style.color = amtColor(totalProf);
-  document.getElementById('chartTotalInv').textContent = `¥${totalInv.toLocaleString()}`;
-  document.getElementById('chartTotalRec').textContent = `¥${totalRec.toLocaleString()}`;
-
-  const maxBar = Math.max(1, ...buckets.map(b => Math.abs(b.profit)));
-  document.getElementById('chartBars').innerHTML = `<div class="zero-line"></div>` + buckets.map(b => {
-    const pct = Math.round((Math.abs(b.profit) / maxBar) * 95);
-    return `
-      <div class="bar-col">
-        <div class="bar-pos-wrap">${b.profit > 0 ? `<div class="bar-fill-pos" style="height:${pct}%"></div>` : ''}</div>
-        <div class="bar-neg-wrap">${b.profit < 0 ? `<div class="bar-fill-neg" style="height:${pct}%"></div>` : ''}</div>
-      </div>`;
-  }).join('');
-
-  document.getElementById('chartAxisLabels').innerHTML = buckets
-    .filter(b => b.showLabel)
-    .map(b => `<span>${b.label}</span>`).join('');
-
-  const maxCompare = Math.max(1, totalInv, totalRec);
-  document.getElementById('chartInvBar').style.width = `${Math.round((totalInv / maxCompare) * 100)}%`;
-  document.getElementById('chartRecBar').style.width = `${Math.round((totalRec / maxCompare) * 100)}%`;
-}
-
-function openChartDetail(type) {
-  const evs = getFilteredEvents();
-  let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-    <b style="font-size:16px;">詳細分析レポート</b>
-    <button class="circle-btn" onclick="closeSheet()">✕</button>
-  </div>`;
-
-  if (type === 'cumulative') {
-    const sorted = [...evs].sort((a, b) => a.date.localeCompare(b.date));
-    let cum = 0;
-    html += `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">日付順の累積収支推移</div>`;
-    html += sorted.slice(-20).reverse().map(e => {
-      cum = sorted.filter(x => x.date <= e.date).reduce((s, x) => s + x.profit, 0);
-      return `<div class="kv-row"><span>${e.date} (${fmtYen(e.profit, true)})</span><span class="v" style="color:${amtColor(cum)}">累計 ${fmtYen(cum, true)}</span></div>`;
-    }).join('') || '<div style="color:var(--muted);">データがありません</div>';
-  } else if (type === 'tag_rank' || type === 'tag_breakdown') {
-    const byHall = {};
-    evs.forEach(e => {
-      if (!byHall[e.hallName]) byHall[e.hallName] = { profit: 0, count: 0, inv: 0, rec: 0 };
-      byHall[e.hallName].profit += e.profit;
-      byHall[e.hallName].count += 1;
-      byHall[e.hallName].inv += e.invest;
-      byHall[e.hallName].rec += e.recover;
-    });
-    const ranked = Object.entries(byHall).sort((a, b) => b[1].profit - a[1].profit);
-    html += `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">店舗別収支ランキング＆回収率</div>`;
-    html += ranked.map(([name, st], idx) => {
-      const rate = st.inv > 0 ? ((st.rec / st.inv) * 100).toFixed(1) + '%' : '---';
-      return `<div class="kv-row" style="border-bottom:1px solid var(--border);padding:8px 0;">
-        <div><b>${idx + 1}. ${name}</b><div style="font-size:11px;color:var(--muted);">${st.count}戦 / 回収率 ${rate}</div></div>
-        <span class="v" style="color:${amtColor(st.profit)}">${fmtYen(st.profit, true)}</span>
-      </div>`;
-    }).join('') || '<div style="color:var(--muted);">データがありません</div>';
-  } else {
-    const byMonth = {};
-    evs.forEach(e => {
-      const m = e.date.slice(0, 7);
-      if (!byMonth[m]) byMonth[m] = { profit: 0, count: 0, wins: 0 };
-      byMonth[m].profit += e.profit;
-      byMonth[m].count += 1;
-      if (e.profit > 0) byMonth[m].wins += 1;
-    });
-    html += `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">月別収支・イベント推移</div>`;
-    html += Object.entries(byMonth).sort((a, b) => b[0].localeCompare(a[0])).map(([m, st]) => `
-      <div class="kv-row" style="border-bottom:1px solid var(--border);padding:8px 0;">
-        <span><b>${m}</b> (${st.count}戦 ${st.wins}勝)</span>
-        <span class="v" style="color:${amtColor(st.profit)}">${fmtYen(st.profit, true)}</span>
-      </div>`).join('') || '<div style="color:var(--muted);">データがありません</div>';
-  }
-
-  document.getElementById('sheetContent').innerHTML = html;
-  document.getElementById('sheetBackdrop').classList.add('open');
-}
-
-// ==========================================
-// 7. 新規・編集イベントモーダル＆テンキー操作
-// ==========================================
-function openEventModal(id = null) {
-  editingId = id;
-  const delWrap = document.getElementById('deleteEventWrap');
-
-  if (id) {
-    const ev = allEvents.find(x => String(x.id) === String(id));
-    if (!ev) return;
-    document.getElementById('modalTitle').textContent = 'イベント編集';
-    modalInvStr = String(ev.invest || 0);
-    modalRecStr = String(ev.recover || 0);
-    document.getElementById('modalDate').value = ev.date;
-    document.getElementById('modalHall').value = ev.hallId || 'other';
-    document.getElementById('modalMachine').value = ev.machineCode || 'my5';
-    document.getElementById('modalMemo').value = ev.memo || '';
-    delWrap.innerHTML = `<button onclick="deleteEvent('${ev.id}')" style="background:none;border:none;color:var(--invest);font-size:13px;font-weight:700;cursor:pointer;">🗑️ このイベントを削除</button>`;
-  } else {
-    document.getElementById('modalTitle').textContent = '新規イベント';
-    modalInvStr = '0';
-    modalRecStr = '0';
-    document.getElementById('modalDate').value = selectedDateStr;
-    document.getElementById('modalMemo').value = '';
-    delWrap.innerHTML = '';
-  }
-
-  setActiveAmtField('invest');
-  updateModalAmounts();
-  document.getElementById('eventModal').classList.add('open');
-}
-
-function closeEventModal() {
-  document.getElementById('eventModal').classList.remove('open');
-}
-
-function setActiveAmtField(field) {
-  activeAmtField = field;
-  document.getElementById('tabInputInv').classList.toggle('active', field === 'invest');
-  document.getElementById('tabInputRec').classList.toggle('active', field === 'recover');
-}
-
-function pressKey(k) {
-  let cur = activeAmtField === 'invest' ? modalInvStr : modalRecStr;
-  if (k === 'back') {
-    cur = cur.length > 1 ? cur.slice(0, -1) : '0';
-  } else {
-    cur = cur === '0' ? String(Number(k)) : cur + k;
-    if (cur.length > 8) cur = cur.slice(0, 8);
-  }
-  if (activeAmtField === 'invest') modalInvStr = cur;
-  else modalRecStr = cur;
-  updateModalAmounts();
-}
-
-function updateModalAmounts() {
-  const inv = parseInt(modalInvStr, 10) || 0;
-  const rec = parseInt(modalRecStr, 10) || 0;
-  const diff = rec - inv;
-  document.getElementById('dispModalInv').textContent = `¥${inv.toLocaleString()}`;
-  document.getElementById('dispModalRec').textContent = `¥${rec.toLocaleString()}`;
-  const hero = document.getElementById('modalHeroDiff');
-  hero.textContent = fmtYen(diff);
-  hero.style.color = amtColor(diff);
-}
-
-async function saveEventModal() {
-  const inv = parseInt(modalInvStr, 10) || 0;
-  const rec = parseInt(modalRecStr, 10) || 0;
-  const profit = rec - inv;
-  const date = document.getElementById('modalDate').value || selectedDateStr;
-  const hallId = document.getElementById('modalHall').value;
-  const machineCode = document.getElementById('modalMachine').value;
-  const memo = document.getElementById('modalMemo').value.trim();
-
-  if (sbClient) {
-    if (editingId) {
-      const { error } = await sbClient.from('play_logs').update({
-        play_date: date,
-        hall_id: hallId,
-        machine_code: machineCode,
-        invest_yen: inv,
-        recover_coins: Math.round((rec / 100) * 5.56),
-        profit_yen: profit,
-        memo: memo
-      }).eq('id', editingId);
-      if (error) return alert('更新エラー: ' + error.message);
-    } else {
-      const { error } = await sbClient.from('play_logs').insert({
-        group_code: getGroupCode(),
-        user_id: deviceUserId,
-        play_date: date,
-        hall_id: hallId,
-        unit_no: 0,
-        machine_code: machineCode,
-        my_games: 0,
-        big_count: 0,
-        reg_count: 0,
-        grape_count: 0,
-        cherry_count: 0,
-        invest_yen: inv,
-        recover_coins: Math.round((rec / 100) * 5.56),
-        profit_yen: profit,
-        est_setting: 0,
-        high_prob: 0,
-        memo: memo || '収支アプリ手入力'
-      });
-      if (error) return alert('保存エラー: ' + error.message);
-    }
-    closeEventModal();
-    selectedDateStr = date;
-    syncFromSupabase();
-  } else {
-    // オフライン時はローカル保存
-    const hObj = GUNMA_HALLS.find(x => x.id === hallId);
-    const localItem = {
-      id: editingId || ('loc_' + Date.now()),
-      date, hallId, hallName: hObj ? hObj.name : hallId,
-      machineCode, machineName: MACHINES[machineCode] || machineCode,
-      unitNo: 0, invest: inv, recover: rec, profit, memo
-    };
-    if (editingId) {
-      allEvents = allEvents.map(e => String(e.id) === String(editingId) ? localItem : e);
-    } else {
-      allEvents.push(localItem);
-    }
-    localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents));
-    closeEventModal();
-    selectedDateStr = date;
-    renderAll();
-  }
-}
-
-async function deleteEvent(id) {
-  if (!confirm('このイベントを削除しますか？')) return;
-  if (sbClient && !String(id).startsWith('loc_')) {
-    const { error } = await sbClient.from('play_logs').delete().eq('id', id);
-    if (error) return alert('削除エラー（SQLのDELETE権限を確認してください）: ' + error.message);
-    closeEventModal();
-    syncFromSupabase();
-  } else {
-    allEvents = allEvents.filter(e => String(e.id) !== String(id));
-    localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents));
-    closeEventModal();
-    renderAll();
-  }
-}
-
-// ==========================================
-// 8. フィルタ・ヘルプ・設定ユーティリティ
-// ==========================================
-function openTagFilter() {
-  const hallOpts = GUNMA_HALLS.map(h => `<div class="detail-menu-item" onclick="setFilterTag('${h.id}')"><span>🏯 ${h.name}</span><span>${filterTag === h.id ? '✓' : ''}</span></div>`).join('');
-  const machOpts = Object.entries(MACHINES).map(([k, v]) => `<div class="detail-menu-item" onclick="setFilterTag('${k}')"><span>🤡 ${v}</span><span>${filterTag === k ? '✓' : ''}</span></div>`).join('');
-  document.getElementById('sheetContent').innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <b style="font-size:16px;">タグ絞り込み（店舗・機種）</b>
-      <button class="circle-btn" onclick="closeSheet()">✕</button>
-    </div>
-    <div class="detail-menu-item" onclick="setFilterTag('ALL')"><b>すべて表示（フィルタ解除）</b><span>${filterTag === 'ALL' ? '✓' : ''}</span></div>
-    ${hallOpts}
-    <div class="divider"></div>
-    ${machOpts}
-  `;
-  document.getElementById('sheetBackdrop').classList.add('open');
-}
-
-function setFilterTag(tag) {
-  filterTag = tag;
-  closeSheet();
-  renderAll();
-}
-
-function openMedianHelp() {
-  document.getElementById('sheetContent').innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <b style="font-size:16px;">中央値と平均の違い</b>
-      <button class="circle-btn" onclick="closeSheet()">✕</button>
-    </div>
-    <p style="font-size:13px;color:var(--muted);line-height:1.6;">
-      <b>平均値</b>は「合計金額 ÷ 稼働日数」です。1日だけ+6,000枚の大勝や大負けがあると数値が大きく引っ張られます。<br><br>
-      <b>中央値</b>は全データを金額順に並べたときの「ちょうど真ん中」の値です。極端な大勝ち・大負けの影響を受けにくいため、普段の1日あたりのリアルな実力値を把握するのに役立ちます。
-    </p>`;
-  document.getElementById('sheetBackdrop').classList.add('open');
-}
-
-function closeSheet() {
-  document.getElementById('sheetBackdrop').classList.remove('open');
-}
-
-function applyColors() {
-  document.documentElement.style.setProperty('--invest', document.getElementById('setInvColor').value);
-  document.documentElement.style.setProperty('--recover', document.getElementById('setRecColor').value);
-  renderAll();
-}
-
-function exportBackupJson() {
-  const blob = new Blob([JSON.stringify(allEvents, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `gunma_juggler_ledger_${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
-}
-
-function switchPage(page, btn) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('page-' + page).classList.add('active');
-  if (btn) btn.classList.add('active');
-  renderAll();
-}
-
-function renderAll() {
-  renderCalendar();
-  renderList();
-  renderLedger();
-  renderChart();
-}
-
-window.addEventListener('DOMContentLoaded', () => {
-  initConfig();
-  renderAll();
-  syncFromSupabase();
-});
-</script>
-</body>
-</html>
+      <div class="kv-row"><span class="k">収支平均</span><span class
