@@ -3,49 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GUNMA JUGGLER LEDGER v9.4 | 群馬ジャグラー収支管理</title>
+<title>GUNMA JUGGLER LEDGER v9.5 | 群馬ジャグラー収支管理</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --bg: #000000;
-    --surface: #141416;
-    --surface-2: #1e1e22;
-    --surface-3: #2a2a30;
-    --border: #2c2c32;
-    --text: #ffffff;
-    --muted: #8e8e93;
-    --gold: #f5b82e;
-    --gold-dark: #d99b16;
-    --invest: #ef4444;
-    --recover: #2196f3;
-    --green: #30d158;
+    --bg: #000000; --surface: #141416; --surface-2: #1e1e22; --surface-3: #2a2a30;
+    --border: #2c2c32; --text: #ffffff; --muted: #8e8e93;
+    --gold: #f5b82e; --invest: #ef4444; --recover: #2196f3; --green: #30d158;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; padding: 0 0 96px 0;
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Kaku Gothic ProN", sans-serif;
-    font-size: 14px; line-height: 1.4;
-    user-select: none;
+    margin: 0; padding: 0 0 96px 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    font-size: 14px; line-height: 1.4; user-select: none;
   }
-  input, select, textarea { user-select: text; font-family: inherit; }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+  input, select, textarea { user-select: text; }
 
   .top-bar {
-    position: sticky; top: 0; z-index: 30;
-    background: rgba(0, 0, 0, 0.92); backdrop-filter: blur(12px);
-    padding: 12px 16px 8px;
+    position: sticky; top: 0; z-index: 30; background: rgba(0,0,0,0.95);
+    border-bottom: 1px solid #1c1c20; padding: 10px 14px 8px;
     display: flex; justify-content: space-between; align-items: center;
   }
   .top-side { display: flex; align-items: center; gap: 6px; min-width: 82px; }
   .top-side.right { justify-content: flex-end; }
   .circle-btn {
-    width: 38px; height: 38px; border-radius: 50%;
+    width: 36px; height: 36px; border-radius: 50%;
     background: var(--surface-2); border: 1px solid var(--border);
     color: var(--text); display: flex; align-items: center; justify-content: center;
-    font-size: 16px; cursor: pointer; text-decoration: none;
+    font-size: 15px; cursor: pointer; text-decoration: none;
   }
   .circle-btn.active { border-color: var(--gold); color: var(--gold); }
-  .top-title { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; text-align: center; }
+  .top-title { font-size: 16.5px; font-weight: 700; text-align: center; }
   .sync-pill {
     font-size: 11px; padding: 3px 9px; border-radius: 999px;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
@@ -53,290 +42,190 @@
   .sync-pill.ok { border-color: var(--green); color: var(--green); }
   .sync-pill.err { border-color: var(--invest); color: var(--invest); }
 
-  .container { max-width: 540px; margin: 0 auto; padding: 4px 14px 16px; }
+  .container { max-width: 540px; margin: 0 auto; padding: 6px 14px 16px; }
   .page { display: none; }
   .page.active { display: block; }
 
-  .month-nav {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 8px 6px 12px;
+  .rescue-banner {
+    display: none; background: rgba(245,184,46,0.14); border: 1px solid rgba(245,184,46,0.55);
+    border-radius: 12px; padding: 9px 11px; margin: 4px 0 10px; font-size: 12px; line-height: 1.5;
   }
-  .month-arrow {
-    background: none; border: none; color: var(--gold);
-    font-size: 20px; font-weight: 700; padding: 4px 12px; cursor: pointer;
+  .rescue-chip {
+    display: inline-block; background: var(--gold); color: #000; border: none;
+    border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800;
+    margin: 4px 4px 0 0; cursor: pointer;
   }
+  .rescue-chip.sub { background: var(--surface-3); color: var(--text); border: 1px solid var(--border); }
+
+  .month-nav { display: flex; justify-content: space-between; align-items: center; padding: 8px 6px 12px; }
+  .month-arrow { background: none; border: none; color: var(--gold); font-size: 18px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
   .month-label { font-size: 17px; font-weight: 700; color: var(--gold); }
 
-  .cal-weekdays {
-    display: grid; grid-template-columns: repeat(7, 1fr);
-    text-align: center; font-size: 12px; color: var(--muted); padding-bottom: 8px;
-  }
+  .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12px; color: var(--muted); padding-bottom: 8px; }
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
   .cal-cell {
-    min-height: 54px; border-radius: 10px;
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-    padding: 6px 2px 4px; cursor: pointer; border: 1px solid transparent;
+    min-height: 54px; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; padding: 6px 2px 4px;
+    cursor: pointer; border: 1px solid transparent;
   }
   .cal-cell.selected { background: var(--surface-2); border-color: #3a3a42; }
   .cal-day { font-size: 15px; font-weight: 600; color: var(--text); }
   .cal-cell.selected .cal-day { color: var(--gold); font-weight: 800; }
-  .cal-amt {
-    font-size: 10px; font-weight: 700; margin-top: 3px;
-    font-variant-numeric: tabular-nums; letter-spacing: -0.3px;
-  }
+  .cal-amt { font-size: 10px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
 
-  .month-total-wrap { display: flex; justify-content: center; margin: 14px 0 12px; }
+  .month-total-wrap { display: flex; flex-direction: column; align-items: center; gap: 7px; margin: 14px 0 12px; }
   .month-total-pill {
     background: var(--surface-2); border: 1px solid var(--border);
-    padding: 7px 22px; border-radius: 999px;
-    font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
+    padding: 7px 22px; border-radius: 999px; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums;
   }
 
-  .day-header {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 6px 4px 8px; font-size: 16px; font-weight: 700;
-  }
+  .day-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px 8px; font-size: 16px; font-weight: 700; }
   .card { background: var(--surface); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-  .stat-row-card {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 8px 0; border-bottom: 1px solid var(--border);
-  }
+  .stat-row-card { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .stat-row-card:last-child { border-bottom: none; }
   .mini-cols { display: flex; gap: 16px; }
   .mini-col-label { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
   .mini-col-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .add-event-inline {
-    display: flex; align-items: center; gap: 10px;
-    padding-top: 10px; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer;
-  }
+  .add-event-inline { display: flex; align-items: center; gap: 10px; padding-top: 10px; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; }
 
   .fab-add {
-    position: fixed; right: 18px; bottom: 96px; z-index: 35;
-    width: 54px; height: 54px; border-radius: 50%;
-    background: var(--gold); color: #000; border: none;
-    font-size: 30px; font-weight: 500;
+    position: fixed; right: 18px; bottom: 96px; z-index: 35; width: 54px; height: 54px;
+    border-radius: 50%; background: var(--gold); color: #000; border: none; font-size: 30px;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 6px 20px rgba(245, 184, 46, 0.35); cursor: pointer;
+    box-shadow: 0 6px 20px rgba(245,184,46,0.35); cursor: pointer;
   }
 
-  .search-box {
-    background: var(--surface-2); border-radius: 10px;
-    padding: 9px 12px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
-  }
-  .search-box input {
-    background: none; border: none; color: var(--text); width: 100%; font-size: 14px; outline: none;
-  }
-  .list-meta {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 12px; color: var(--muted); padding: 0 4px 10px;
-  }
-  .list-item {
-    padding: 12px 4px; border-bottom: 1px solid var(--border);
-    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
-  }
+  .search-box { background: var(--surface-2); border-radius: 10px; padding: 9px 12px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .search-box input { background: none; border: none; color: var(--text); width: 100%; font-size: 14px; outline: none; }
+  .list-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); padding: 0 4px 10px; }
+  .list-item { padding: 12px 4px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
 
-  .ledger-hero {
-    text-align: center; font-size: 28px; font-weight: 800;
-    margin: 6px 0 18px; font-variant-numeric: tabular-nums;
-  }
-  .ledger-cols-head {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
-    margin-bottom: 10px; text-align: center; font-weight: 700; font-size: 14px;
-  }
+  .ledger-hero { text-align: center; font-size: 28px; font-weight: 800; margin: 6px 0 18px; font-variant-numeric: tabular-nums; }
+  .ledger-cols-head { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 10px; text-align: center; font-weight: 700; font-size: 14px; }
   .ledger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .kv-row {
-    display: flex; justify-content: space-between; padding: 6px 0;
-    font-size: 14px; font-variant-numeric: tabular-nums;
-  }
-  .kv-row .k { color: var(--text); }
+  .kv-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
   .kv-row .v { font-weight: 700; }
   .divider { height: 1px; background: var(--border); margin: 10px 0; }
 
-  .seg-control {
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    background: var(--surface-2); border-radius: 999px; padding: 3px; margin-bottom: 14px;
-  }
-  .seg-btn {
-    background: none; border: none; color: var(--text);
-    padding: 7px 4px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
-  }
+  .seg-control { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
+  .seg-btn { background: none; border: none; color: var(--text); padding: 7px 4px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; }
   .seg-btn.active { background: var(--surface-3); color: #fff; }
-  .bar-chart-area {
-    height: 150px; display: flex; align-items: center; gap: 6px;
-    position: relative; padding: 10px 0; border-bottom: 1px solid var(--border);
-  }
-  .zero-line {
-    position: absolute; left: 0; right: 0; top: 50%;
-    border-top: 1px dashed #3a3a42; pointer-events: none;
-  }
-  .bar-col {
-    flex: 1; height: 100%; display: flex; flex-direction: column;
-    justify-content: center; align-items: center; position: relative;
-  }
+  .bar-chart-area { height: 150px; display: flex; align-items: center; gap: 6px; position: relative; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .zero-line { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed #3a3a42; pointer-events: none; }
+  .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; }
   .bar-pos-wrap { height: 50%; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
   .bar-neg-wrap { height: 50%; width: 100%; display: flex; align-items: flex-start; justify-content: center; }
   .bar-fill-pos { width: 72%; max-width: 24px; background: var(--recover); border-radius: 4px 4px 0 0; min-height: 2px; }
   .bar-fill-neg { width: 72%; max-width: 24px; background: var(--invest); border-radius: 0 0 4px 4px; min-height: 2px; }
-  .compare-bar { height: 22px; border-radius: 5px; margin-top: 8px; transition: width 0.3s; }
-  .detail-menu-item {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 4px; border-bottom: 1px solid var(--border); cursor: pointer;
-  }
+  .compare-bar { height: 22px; border-radius: 5px; margin-top: 8px; transition: width 0.25s; }
+  .detail-menu-item { display: flex; align-items: center; justify-content: space-between; padding: 13px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
   .detail-menu-item:last-child { border-bottom: none; }
 
-  .settings-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 13px 2px; border-bottom: 1px solid var(--border);
-  }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; padding: 13px 2px; border-bottom: 1px solid var(--border); }
   .settings-row:last-child { border-bottom: none; }
   .settings-left { display: flex; align-items: center; gap: 12px; font-size: 14px; }
   .settings-icon { color: var(--gold); font-size: 17px; width: 22px; text-align: center; }
-  .input-dark {
-    background: var(--surface-2); border: 1px solid var(--border);
-    color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 13px; width: 100%;
-  }
+  .input-dark { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 13px; width: 100%; }
 
   .bottom-dock {
-    position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 40;
-    max-width: 516px; margin: 0 auto;
-    background: rgba(28, 28, 32, 0.92); backdrop-filter: blur(16px);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 999px; padding: 5px 6px;
-    display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 40; max-width: 516px; margin: 0 auto;
+    background: rgba(28,28,32,0.96); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 999px; padding: 5px 6px; display: grid; grid-template-columns: repeat(5, 1fr);
     box-shadow: 0 10px 30px rgba(0,0,0,0.75);
   }
   .dock-btn {
-    background: none; border: none; color: #d1d1d6;
-    border-radius: 999px; padding: 6px 2px;
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 10px; font-weight: 600; cursor: pointer;
+    background: none; border: none; color: #d1d1d6; border-radius: 999px; padding: 6px 2px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; font-weight: 600; cursor: pointer;
   }
-  .dock-btn.active { background: rgba(255,255,255,0.09); color: var(--gold); }
+  .dock-btn.active { background: rgba(255,255,255,0.1); color: var(--gold); }
   .dock-ico { font-size: 17px; }
 
-  .modal-overlay {
-    position: fixed; inset: 0; z-index: 60;
-    background: #000000; display: none; flex-direction: column; overflow-y: auto;
-  }
+  .modal-overlay { position: fixed; inset: 0; z-index: 60; background: #000; display: none; flex-direction: column; overflow-y: auto; }
   .modal-overlay.open { display: flex; }
-  .modal-head {
-    display: flex; justify-content: space-between; align-items: center; padding: 12px 16px;
-  }
-  .btn-check-gold {
-    width: 38px; height: 38px; border-radius: 50%;
-    background: var(--gold); border: none; color: #000;
-    font-size: 18px; font-weight: 800; cursor: pointer;
-  }
-  .modal-hero-diff {
-    text-align: center; font-size: 24px; font-weight: 800;
-    margin: 4px 0 10px; font-variant-numeric: tabular-nums;
-  }
-  .amt-switch-pill {
-    display: grid; grid-template-columns: 1fr 1fr;
-    background: var(--surface); border-radius: 999px; padding: 4px;
-    margin: 0 14px 10px; border: 1px solid var(--border);
-  }
-  .amt-tab {
-    padding: 9px 10px; border-radius: 999px; text-align: center;
-    font-size: 13.5px; font-weight: 700; color: var(--muted); cursor: pointer;
-  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
+  .btn-check-gold { width: 38px; height: 38px; border-radius: 50%; background: var(--gold); border: none; color: #000; font-size: 18px; font-weight: 800; cursor: pointer; }
+  .modal-hero-diff { text-align: center; font-size: 24px; font-weight: 800; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+  .amt-switch-pill { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-radius: 999px; padding: 4px; margin: 0 14px 10px; border: 1px solid var(--border); }
+  .amt-tab { padding: 9px 10px; border-radius: 999px; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
   .amt-tab.active { background: var(--surface-3); color: var(--text); }
-  .modal-form-card {
-    background: var(--surface); border-radius: 14px; margin: 0 14px; padding: 4px 14px;
-  }
-  .modal-field {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
-  }
+  .modal-form-card { background: var(--surface); border-radius: 14px; margin: 0 14px; padding: 4px 14px; }
+  .modal-field { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
   .modal-field:last-child { border-bottom: none; }
   .keypad {
-    margin-top: auto; background: var(--surface);
-    border-top-left-radius: 20px; border-top-right-radius: 20px;
-    padding: 10px 10px max(12px, env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin-top: auto; background: var(--surface); border-top-left-radius: 20px; border-top-right-radius: 20px;
+    padding: 10px 10px max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   }
-  .key-btn {
-    background: var(--surface-3); border: none; border-radius: 10px;
-    color: #fff; padding: 10px 0; font-size: 20px; font-weight: 600;
-    cursor: pointer; display: flex; flex-direction: column; align-items: center;
-  }
+  .key-btn { background: var(--surface-3); border: none; border-radius: 10px; color: #fff; padding: 10px 0; font-size: 20px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
   .key-btn:active { background: #3f3f46; }
   .key-sub { font-size: 9px; color: var(--muted); letter-spacing: 1px; height: 11px; }
 
-  .sheet-backdrop {
-    position: fixed; inset: 0; z-index: 70;
-    background: rgba(0,0,0,0.75); display: none; align-items: flex-end;
-  }
+  .sheet-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.75); display: none; align-items: flex-end; }
   .sheet-backdrop.open { display: flex; }
-  .sheet-box {
-    width: 100%; max-width: 540px; margin: 0 auto;
-    background: var(--surface); border-top-left-radius: 18px; border-top-right-radius: 18px;
-    padding: 16px; max-height: 82vh; overflow-y: auto;
-  }
+  .sheet-box { width: 100%; max-width: 540px; margin: 0 auto; background: var(--surface); border-top-left-radius: 18px; border-top-right-radius: 18px; padding: 16px; max-height: 82vh; overflow-y: auto; }
   .c-inv { color: var(--invest); }
   .c-rec { color: var(--recover); }
 </style>
 </head>
 <body>
 
-<!-- ==================== 1. カレンダー画面 ==================== -->
 <div id="page-calendar" class="page active">
   <div class="top-bar">
     <div class="top-side">
-      <button class="circle-btn" id="btnCloudSync" onclick="syncFromSupabase(true)" title="クラウド同期">☁️</button>
-      <a href="tracker.html" class="circle-btn" title="実戦トラッカーへ">🎰</a>
+      <button type="button" class="circle-btn" id="btnCloudSync" onclick="syncFromSupabase(true)" title="クラウド再同期">☁️</button>
+      <button type="button" class="circle-btn" onclick="goApp('tracker.html')" title="実戦トラッカーへ">🎰</button>
     </div>
     <div class="top-title" id="calHeaderMonth">2026年12月</div>
     <div class="top-side right">
-      <a href="analyzer.html" class="circle-btn" title="台予想へ">📊</a>
-      <button class="circle-btn" id="btnTagFilterCal" onclick="openTagFilter()">🏷️</button>
+      <button type="button" class="circle-btn" onclick="goApp('analyzer.html')" title="台予想へ">📊</button>
+      <button type="button" class="circle-btn" onclick="openTagFilter()">🏷️</button>
     </div>
   </div>
   <div class="container">
+    <div id="rescueBanner" class="rescue-banner"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px 6px;">
-      <button class="month-arrow" onclick="shiftMonth(-1)">‹ 前月</button>
+      <button type="button" class="month-arrow" onclick="shiftMonth(-1)">‹ 前月</button>
       <span id="syncStatusPill" class="sync-pill">読込中...</span>
-      <button class="month-arrow" onclick="shiftMonth(1)">翌月 ›</button>
+      <button type="button" class="month-arrow" onclick="shiftMonth(1)">翌月 ›</button>
     </div>
-
     <div class="cal-weekdays" id="calWeekdays"></div>
     <div class="cal-grid" id="calGrid"></div>
-
     <div class="month-total-wrap">
       <div class="month-total-pill" id="calMonthTotal">¥0</div>
+      <div id="latestMonthJumpBox"></div>
     </div>
-
     <div class="day-header">
-      <span id="selectedDayTitle">2026年12月15日</span>
+      <span id="selectedDayTitle">2026年12月26日</span>
       <span id="selectedDayTotal">¥0</span>
     </div>
-
     <div class="card">
       <div id="selectedDayEvents"></div>
-      <div class="add-event-inline" onclick="openEventModal()">
-        <span style="font-size:20px;">＋</span> 新規イベント
-      </div>
+      <div class="add-event-inline" onclick="openEventModal()"><span style="font-size:20px;">＋</span> 新規イベント</div>
     </div>
   </div>
-  <button class="fab-add" onclick="openEventModal()">＋</button>
+  <button type="button" class="fab-add" onclick="openEventModal()">＋</button>
 </div>
 
-<!-- ==================== 2. リスト画面 ==================== -->
 <div id="page-list" class="page">
   <div class="top-bar">
-    <button class="circle-btn" onclick="toggleSortOrder()">•••</button>
+    <div class="top-side">
+      <button type="button" class="circle-btn" onclick="toggleSortOrder()">•••</button>
+      <button type="button" class="circle-btn" onclick="goApp('tracker.html')">🎰</button>
+    </div>
     <div class="top-title">リスト</div>
-    <button class="circle-btn" onclick="openTagFilter()">🏷️</button>
+    <div class="top-side right">
+      <button type="button" class="circle-btn" onclick="goApp('analyzer.html')">📊</button>
+      <button type="button" class="circle-btn" onclick="openTagFilter()">🏷️</button>
+    </div>
   </div>
   <div class="container">
     <div class="search-box">
       <span>🔍</span>
-      <input type="text" id="listSearchInput" placeholder="メモ・店舗・機種・台番を検索" oninput="renderList()">
+      <input type="text" id="listSearchInput" placeholder="メモ・店舗・機種・台番を検索（全期間）" oninput="renderList()">
     </div>
     <div class="month-nav">
-      <button class="month-arrow" onclick="shiftMonth(-1)">‹</button>
+      <button type="button" class="month-arrow" onclick="shiftMonth(-1)">‹</button>
       <div class="month-label" id="listMonthLabel">2026年12月</div>
-      <button class="month-arrow" onclick="shiftMonth(1)">›</button>
+      <button type="button" class="month-arrow" onclick="shiftMonth(1)">›</button>
     </div>
     <div class="list-meta">
       <span id="listCountLabel">0件</span>
@@ -346,41 +235,41 @@
   </div>
 </div>
 
-<!-- ==================== 3. 収支表画面 ==================== -->
 <div id="page-ledger" class="page">
   <div class="top-bar">
-    <div style="width:38px;"></div>
+    <div class="top-side"><button type="button" class="circle-btn" onclick="goApp('tracker.html')">🎰</button></div>
     <div class="top-title">収支表</div>
-    <button class="circle-btn" onclick="openTagFilter()">🏷️</button>
+    <div class="top-side right">
+      <button type="button" class="circle-btn" onclick="goApp('analyzer.html')">📊</button>
+      <button type="button" class="circle-btn" onclick="openTagFilter()">🏷️</button>
+    </div>
   </div>
   <div class="container">
     <div class="month-nav">
-      <button class="month-arrow" onclick="shiftMonth(-1)">‹</button>
+      <button type="button" class="month-arrow" onclick="shiftMonth(-1)">‹</button>
       <div class="month-label" id="ledgerMonthLabel">2026年12月</div>
-      <button class="month-arrow" onclick="shiftMonth(1)">›</button>
+      <button type="button" class="month-arrow" onclick="shiftMonth(1)">›</button>
     </div>
     <div class="ledger-hero" id="ledgerNetHero">¥0</div>
-
     <div class="ledger-cols-head">
       <div><span class="c-inv">📤 投資</span></div>
       <div><span class="c-rec">📥 回収</span></div>
     </div>
     <div class="ledger-grid" id="ledgerStatsGrid"></div>
-
     <div style="text-align:right;margin-top:20px;">
-      <span onclick="openMedianHelp()" style="font-size:12px;color:var(--muted);cursor:pointer;">
-        <span style="color:var(--gold);">ⓘ</span> 中央値と平均の説明
-      </span>
+      <span onclick="openMedianHelp()" style="font-size:12px;color:var(--muted);cursor:pointer;"><span style="color:var(--gold);">ⓘ</span> 中央値と平均の説明</span>
     </div>
   </div>
 </div>
 
-<!-- ==================== 4. チャート画面 ==================== -->
 <div id="page-chart" class="page">
   <div class="top-bar">
-    <div style="width:38px;"></div>
+    <div class="top-side"><button type="button" class="circle-btn" onclick="goApp('tracker.html')">🎰</button></div>
     <div class="top-title">チャート</div>
-    <button class="circle-btn" onclick="openTagFilter()">🏷️</button>
+    <div class="top-side right">
+      <button type="button" class="circle-btn" onclick="goApp('analyzer.html')">📊</button>
+      <button type="button" class="circle-btn" onclick="openTagFilter()">🏷️</button>
+    </div>
   </div>
   <div class="container">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -388,27 +277,19 @@
       <span style="font-size:13px;color:var(--muted);" id="chartRangeTitle">過去12か月間</span>
     </div>
     <div class="seg-control">
-      <button class="seg-btn" onclick="setChartRange('7d', this)">過去7日間</button>
-      <button class="seg-btn" onclick="setChartRange('30d', this)">過去30日間</button>
-      <button class="seg-btn active" onclick="setChartRange('12m', this)">過去12か月間</button>
+      <button type="button" class="seg-btn" onclick="setChartRange('7d', this)">過去7日間</button>
+      <button type="button" class="seg-btn" onclick="setChartRange('30d', this)">過去30日間</button>
+      <button type="button" class="seg-btn active" onclick="setChartRange('12m', this)">過去12か月間</button>
     </div>
-
     <div class="card">
       <div style="font-size:12px;color:var(--muted);">収支</div>
       <div style="font-size:24px;font-weight:800;margin:2px 0 8px;" id="chartNetVal">¥0</div>
       <div class="bar-chart-area" id="chartBars"><div class="zero-line"></div></div>
       <div id="chartAxisLabels" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding-top:4px;"></div>
-
       <div class="divider"></div>
       <div style="display:flex;gap:24px;">
-        <div>
-          <div style="font-size:11px;color:var(--muted);">合計投資</div>
-          <div style="font-size:16px;font-weight:800;" class="c-inv" id="chartTotalInv">¥0</div>
-        </div>
-        <div>
-          <div style="font-size:11px;color:var(--muted);">合計回収</div>
-          <div style="font-size:16px;font-weight:800;" class="c-rec" id="chartTotalRec">¥0</div>
-        </div>
+        <div><div style="font-size:11px;color:var(--muted);">合計投資</div><div style="font-size:16px;font-weight:800;" class="c-inv" id="chartTotalInv">¥0</div></div>
+        <div><div style="font-size:11px;color:var(--muted);">合計回収</div><div style="font-size:16px;font-weight:800;" class="c-rec" id="chartTotalRec">¥0</div></div>
       </div>
       <div id="chartInvBar" class="compare-bar" style="background:var(--invest);width:100%;"></div>
       <div id="chartRecBar" class="compare-bar" style="background:var(--recover);width:80%;"></div>
@@ -417,156 +298,93 @@
     <div style="font-size:16px;font-weight:700;margin:14px 4px 8px;">詳細</div>
     <div class="card" style="padding:4px 14px;">
       <div class="detail-menu-item" onclick="openChartDetail('monthly')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span style="color:var(--gold);font-size:18px;">📊</span>
-          <div><div style="font-weight:700;">収支</div><div style="font-size:11px;color:var(--muted);">月間・年間の収支の詳細、回収率など</div></div>
-        </div>
-        <span style="color:var(--muted);">›</span>
+        <div style="display:flex;align-items:center;gap:12px;"><span style="color:var(--gold);font-size:18px;">📊</span><div><div style="font-weight:700;">月別収支</div><div style="font-size:11px;color:var(--muted);">月間収支・勝敗推移</div></div></div><span style="color:var(--muted);">›</span>
       </div>
       <div class="detail-menu-item" onclick="openChartDetail('cumulative')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span style="color:var(--gold);font-size:18px;">📈</span>
-          <div><div style="font-weight:700;">累積収支</div><div style="font-size:11px;color:var(--muted);">これまでの収支の累計（合計）チャート</div></div>
-        </div>
-        <span style="color:var(--muted);">›</span>
+        <div style="display:flex;align-items:center;gap:12px;"><span style="color:var(--gold);font-size:18px;">📈</span><div><div style="font-weight:700;">累積収支</div><div style="font-size:11px;color:var(--muted);">これまでの収支の累計推移</div></div></div><span style="color:var(--muted);">›</span>
       </div>
       <div class="detail-menu-item" onclick="openChartDetail('tag_rank')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span style="color:var(--gold);font-size:18px;">🏆</span>
-          <div><div style="font-weight:700;">タグランキング（店舗・機種別）</div><div style="font-size:11px;color:var(--muted);">収支などのデータを並べて比較</div></div>
-        </div>
-        <span style="color:var(--muted);">›</span>
-      </div>
-      <div class="detail-menu-item" onclick="openChartDetail('tag_breakdown')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span style="color:var(--gold);font-size:18px;">🥧</span>
-          <div><div style="font-weight:700;">タグ内訳</div><div style="font-size:11px;color:var(--muted);">データの内訳を詳細表示</div></div>
-        </div>
-        <span style="color:var(--muted);">›</span>
-      </div>
-      <div class="detail-menu-item" onclick="openChartDetail('events')">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span style="color:var(--gold);font-size:18px;">📅</span>
-          <div><div style="font-weight:700;">イベント数</div><div style="font-size:11px;color:var(--muted);">勝ち・負け等のイベント推移</div></div>
-        </div>
-        <span style="color:var(--muted);">›</span>
+        <div style="display:flex;align-items:center;gap:12px;"><span style="color:var(--gold);font-size:18px;">🏆</span><div><div style="font-weight:700;">店舗別ランキング</div><div style="font-size:11px;color:var(--muted);">店舗ごとの収支・回収率比較</div></div></div><span style="color:var(--muted);">›</span>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ==================== 5. 設定画面 ==================== -->
 <div id="page-settings" class="page">
   <div class="top-bar">
-    <div style="width:38px;"></div>
+    <div class="top-side"><button type="button" class="circle-btn" onclick="goApp('tracker.html')">🎰</button></div>
     <div class="top-title">設定</div>
-    <div style="width:38px;"></div>
+    <div class="top-side right"><button type="button" class="circle-btn" onclick="goApp('analyzer.html')">📊</button></div>
   </div>
   <div class="container">
     <div style="font-size:12px;color:var(--muted);margin:6px 4px;">トラッカー＆クラウド同期（Supabase）</div>
     <div class="card">
-      <div style="margin-bottom:8px;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Supabase Project URL</div>
-        <input type="text" id="setSbUrl" class="input-dark">
+      <div style="margin-bottom:8px;"><div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Supabase Project URL</div><input type="text" id="setSbUrl" class="input-dark"></div>
+      <div style="margin-bottom:8px;"><div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Supabase Anon / Publishable Key</div><input type="password" id="setSbKey" class="input-dark" placeholder="eyJhbGci..."></div>
+      <div style="margin-bottom:10px;"><div style="font-size:11px;color:var(--muted);margin-bottom:4px;">グループ合言葉（3アプリ共通）</div><input type="text" id="setGroupCode" class="input-dark" placeholder="GUNMA-DEMO"></div>
+      <button type="button" onclick="saveCloudSettings()" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--gold);color:#000;font-weight:800;cursor:pointer;margin-bottom:8px;">☁️ クラウド設定を保存して再同期</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <button type="button" onclick="toggleShowAllGroups()" id="btnToggleAllGroups" style="padding:9px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">📂 全合言葉を表示: OFF</button>
+        <button type="button" onclick="resetDefaultConnection()" style="padding:9px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--gold);font-size:12px;font-weight:700;cursor:pointer;">🔄 標準キーに初期化</button>
       </div>
-      <div style="margin-bottom:8px;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Supabase Anon / Publishable Key</div>
-        <input type="password" id="setSbKey" class="input-dark" placeholder="eyJhbGci...">
-      </div>
-      <div style="margin-bottom:10px;">
-        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">グループ合言葉（トラッカーと共通）</div>
-        <input type="text" id="setGroupCode" class="input-dark" placeholder="GUNMA-DEMO">
-      </div>
-      <button onclick="saveCloudSettings()" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--gold);color:#000;font-weight:800;cursor:pointer;">
-        ☁️ クラウド設定を保存してトラッカーと同期
-      </button>
+      <div id="discoveredGroupsBox" style="margin-top:6px;font-size:12px;color:var(--muted);"></div>
     </div>
 
-    <div style="font-size:12px;color:var(--muted);margin:12px 4px 6px;">表示・基本設定</div>
+    <div style="font-size:12px;color:var(--muted);margin:12px 4px 6px;">表示・バックアップ・復元</div>
     <div class="card" style="padding:2px 14px;">
       <div class="settings-row">
         <div class="settings-left"><span class="settings-icon">📤</span>投資金額の色</div>
-        <select id="setInvColor" class="input-dark" style="width:auto;" onchange="applyColors()">
-          <option value="#ef4444">● 赤</option>
-          <option value="#f97316">● オレンジ</option>
-          <option value="#ec4899">● ピンク</option>
-        </select>
+        <select id="setInvColor" class="input-dark" style="width:auto;" onchange="applyColors()"><option value="#ef4444">● 赤</option><option value="#f97316">● オレンジ</option><option value="#ec4899">● ピンク</option></select>
       </div>
       <div class="settings-row">
         <div class="settings-left"><span class="settings-icon">📥</span>回収金額の色</div>
-        <select id="setRecColor" class="input-dark" style="width:auto;" onchange="applyColors()">
-          <option value="#2196f3">● 青</option>
-          <option value="#30d158">● 緑</option>
-          <option value="#38bdf8">● 水色</option>
-        </select>
+        <select id="setRecColor" class="input-dark" style="width:auto;" onchange="applyColors()"><option value="#2196f3">● 青</option><option value="#30d158">● 緑</option><option value="#38bdf8">● 水色</option></select>
       </div>
       <div class="settings-row">
         <div class="settings-left"><span class="settings-icon">📅</span>カレンダーの開始曜日</div>
-        <select id="setWeekStart" class="input-dark" style="width:auto;" onchange="renderAll()">
-          <option value="0">日曜日</option>
-          <option value="1">月曜日</option>
-        </select>
+        <select id="setWeekStart" class="input-dark" style="width:auto;" onchange="renderActivePage()"><option value="0">日曜日</option><option value="1">月曜日</option></select>
       </div>
       <div class="settings-row">
         <div class="settings-left"><span class="settings-icon">↕️</span>同日イベントの並び順</div>
-        <select id="setSameDayOrder" class="input-dark" style="width:auto;" onchange="renderAll()">
-          <option value="asc">編集日 ↑昇順</option>
-          <option value="desc">編集日 ↓降順</option>
-        </select>
+        <select id="setSameDayOrder" class="input-dark" style="width:auto;" onchange="renderActivePage()"><option value="asc">編集日 ↑昇順</option><option value="desc">編集日 ↓降順</option></select>
       </div>
       <div class="settings-row" onclick="exportBackupJson()" style="cursor:pointer;">
-        <div class="settings-left"><span class="settings-icon">💾</span>データの管理（JSONバックアップ出力）</div>
-        <span style="color:var(--muted);">›</span>
+        <div class="settings-left"><span class="settings-icon">💾</span>JSONバックアップ出力</div><span style="color:var(--muted);">›</span>
       </div>
+      <div class="settings-row" onclick="triggerImportJson()" style="cursor:pointer;">
+        <div class="settings-left"><span class="settings-icon">📂</span>JSONバックアップから復元</div><span style="color:var(--muted);">›</span>
+      </div>
+      <input type="file" id="importJsonFile" accept=".json,application/json" style="display:none;" onchange="handleImportJson(event)">
       <div class="settings-row">
-        <div class="settings-left"><span class="settings-icon">⚙️</span>アプリのバージョン</div>
-        <span style="color:var(--muted);">v9.4 Sync (31店舗対応)</span>
+        <div class="settings-left"><span class="settings-icon">⚙️</span>バージョン</div><span style="color:var(--muted);">v9.5 Sync</span>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ==================== フローティングボトムナビ ==================== -->
 <nav class="bottom-dock">
-  <button class="dock-btn active" onclick="switchPage('calendar', this)"><span class="dock-ico">📅</span>カレンダー</button>
-  <button class="dock-btn" onclick="switchPage('list', this)"><span class="dock-ico">☰</span>リスト</button>
-  <button class="dock-btn" onclick="switchPage('ledger', this)"><span class="dock-ico">🧾</span>収支表</button>
-  <button class="dock-btn" onclick="switchPage('chart', this)"><span class="dock-ico">📊</span>チャート</button>
-  <button class="dock-btn" onclick="switchPage('settings', this)"><span class="dock-ico">⚙️</span>設定</button>
+  <button type="button" class="dock-btn active" onclick="switchPage('calendar', this)"><span class="dock-ico">📅</span>カレンダー</button>
+  <button type="button" class="dock-btn" onclick="switchPage('list', this)"><span class="dock-ico">☰</span>リスト</button>
+  <button type="button" class="dock-btn" onclick="switchPage('ledger', this)"><span class="dock-ico">🧾</span>収支表</button>
+  <button type="button" class="dock-btn" onclick="switchPage('chart', this)"><span class="dock-ico">📊</span>チャート</button>
+  <button type="button" class="dock-btn" onclick="switchPage('settings', this)"><span class="dock-ico">⚙️</span>設定</button>
 </nav>
 
-<!-- ==================== 新規・編集イベント＆電卓テンキーモーダル ==================== -->
 <div id="eventModal" class="modal-overlay">
   <div class="modal-head">
-    <button class="circle-btn" onclick="closeEventModal()">✕</button>
+    <button type="button" class="circle-btn" onclick="closeEventModal()">✕</button>
     <div style="font-size:17px;font-weight:700;" id="modalTitle">新規イベント</div>
-    <button class="btn-check-gold" id="btnSaveModal" onclick="saveEventModal()">✓</button>
+    <button type="button" class="btn-check-gold" onclick="saveEventModal()">✓</button>
   </div>
-
   <div class="modal-hero-diff" id="modalHeroDiff">¥0</div>
-
   <div class="amt-switch-pill">
-    <div class="amt-tab active" id="tabInputInv" onclick="setActiveAmtField('invest')">
-      <span class="c-inv">📤</span> 投資金額: <span id="dispModalInv">¥0</span>
-    </div>
-    <div class="amt-tab" id="tabInputRec" onclick="setActiveAmtField('recover')">
-      <span class="c-rec">📥</span> 回収金額: <span id="dispModalRec">¥0</span>
-    </div>
+    <div class="amt-tab active" id="tabInputInv" onclick="setActiveAmtField('invest')"><span class="c-inv">📤</span> 投資金額: <span id="dispModalInv">¥0</span></div>
+    <div class="amt-tab" id="tabInputRec" onclick="setActiveAmtField('recover')"><span class="c-rec">📥</span> 回収金額: <span id="dispModalRec">¥0</span></div>
   </div>
-
   <div class="modal-form-card">
-    <div class="modal-field">
-      <span>日付</span>
-      <input type="date" id="modalDate" class="input-dark" style="width:auto;border-radius:999px;padding:6px 12px;">
-    </div>
-    <div class="modal-field">
-      <span>店舗</span>
-      <select id="modalHall" class="input-dark" style="width:68%;"></select>
-    </div>
-    <div class="modal-field">
-      <span>機種</span>
-      <select id="modalMachine" class="input-dark" style="width:68%;"></select>
-    </div>
+    <div class="modal-field"><span>日付</span><input type="date" id="modalDate" class="input-dark" style="width:auto;border-radius:999px;padding:6px 12px;"></div>
+    <div class="modal-field"><span>店舗</span><select id="modalHall" class="input-dark" style="width:68%;"></select></div>
+    <div class="modal-field"><span>機種</span><select id="modalMachine" class="input-dark" style="width:68%;"></select></div>
     <div class="modal-field">
       <span>台番・メモ</span>
       <div style="display:flex;gap:6px;width:72%;justify-content:flex-end;">
@@ -575,26 +393,23 @@
       </div>
     </div>
   </div>
-
   <div style="text-align:center;margin:8px 0;" id="deleteEventWrap"></div>
-
   <div class="keypad">
-    <button class="key-btn" onclick="pressKey('1')">1<span class="key-sub"></span></button>
-    <button class="key-btn" onclick="pressKey('2')">2<span class="key-sub">ABC</span></button>
-    <button class="key-btn" onclick="pressKey('3')">3<span class="key-sub">DEF</span></button>
-    <button class="key-btn" onclick="pressKey('4')">4<span class="key-sub">GHI</span></button>
-    <button class="key-btn" onclick="pressKey('5')">5<span class="key-sub">JKL</span></button>
-    <button class="key-btn" onclick="pressKey('6')">6<span class="key-sub">MNO</span></button>
-    <button class="key-btn" onclick="pressKey('7')">7<span class="key-sub">PQRS</span></button>
-    <button class="key-btn" onclick="pressKey('8')">8<span class="key-sub">TUV</span></button>
-    <button class="key-btn" onclick="pressKey('9')">9<span class="key-sub">WXYZ</span></button>
-    <button class="key-btn" onclick="pressKey('000')" style="font-size:15px;">000<span class="key-sub">千円単位</span></button>
-    <button class="key-btn" onclick="pressKey('0')">0<span class="key-sub"></span></button>
-    <button class="key-btn" onclick="pressKey('back')">⌫<span class="key-sub"></span></button>
+    <button type="button" class="key-btn" onclick="pressKey('1')">1<span class="key-sub"></span></button>
+    <button type="button" class="key-btn" onclick="pressKey('2')">2<span class="key-sub">ABC</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('3')">3<span class="key-sub">DEF</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('4')">4<span class="key-sub">GHI</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('5')">5<span class="key-sub">JKL</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('6')">6<span class="key-sub">MNO</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('7')">7<span class="key-sub">PQRS</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('8')">8<span class="key-sub">TUV</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('9')">9<span class="key-sub">WXYZ</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('000')" style="font-size:15px;">000<span class="key-sub">千円単位</span></button>
+    <button type="button" class="key-btn" onclick="pressKey('0')">0<span class="key-sub"></span></button>
+    <button type="button" class="key-btn" onclick="pressKey('back')">⌫<span class="key-sub"></span></button>
   </div>
 </div>
 
-<!-- ==================== 汎用ボトムシート ==================== -->
 <div id="sheetBackdrop" class="sheet-backdrop" onclick="if(event.target===this) closeSheet()">
   <div class="sheet-box" id="sheetContent"></div>
 </div>
@@ -604,18 +419,154 @@ const DEFAULT_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
 const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA';
 const DEFAULT_GROUP_CODE = 'GUNMA-DEMO';
 
-function getJstDateObj(d = new Date()) {
-  return new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000);
+const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escHtml(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, function(ch) { return ESC_MAP[ch]; });
 }
-function getJstDateStr(d = new Date()) {
+function readCfg(lsKey, defVal) {
+  try {
+    const v = localStorage.getItem(lsKey);
+    return (v && v.trim()) ? v.trim() : defVal;
+  } catch (e) { return defVal; }
+}
+function getJstDateObj(d) {
+  const base = d ? d : new Date();
+  return new Date(base.getTime() + (9 * 60 + base.getTimezoneOffset()) * 60000);
+}
+function getJstDateStr(d) {
   const jst = getJstDateObj(d);
-  return `${jst.getFullYear()}-${String(jst.getMonth() + 1).padStart(2, '0')}-${String(jst.getDate()).padStart(2, '0')}`; }  // トラッカー・アナライザーと統一した群馬31店舗＋その他マスタ（店舗別交換率付き） const GUNMA_HALLS = [ { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 4.6 }, { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 4.6 }, { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 4.6 }, { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 4.6 }, { id: 'dstation_ota', area: '太田', name: "スーパーD'ステーション太田店", rate: 4.6 }, { id: 'dstation_ota_yajima', area: '太田', name: "D'ステーション太田矢島店", rate: 4.6 }, { id: 'dstation_takasaki', area: '高崎', name: "スーパーD'ステーション高崎本店", rate: 4.6 }, { id: 'dstation_kuragano', area: '高崎', name: "スーパーD'ステーション倉賀野店", rate: 4.6 }, { id: 'dstation_kaneko', area: '高崎', name: "スーパーD'ステーション金古店", rate: 4.6 }, { id: 'dstation_maebashi_otone', area: '前橋', name: "スーパーD'ステーション前橋大利根店", rate: 4.6 }, { id: 'dstation_maebashi_wakamiya', area: '前橋', name: "D'ステーション前橋若宮店", rate: 4.6 }, { id: 'dstation_garden_maebashi', area: '前橋', name: "スーパーD'ステーションガーデン前橋店", rate: 4.6 }, { id: 'dstation_isesaki', area: '伊勢崎', name: "D'ステーション伊勢崎店", rate: 4.6 }, { id: 'dstation_omama', area: 'みどり', name: "スーパーD'ステーション大間々店", rate: 4.6 }, { id: 'dstation_tatebayashi', area: '館林', name: "D'ステーション館林店", rate: 4.6 }, { id: 'dstation_shibukawa_inter', area: '渋川', name: "D'ステーション渋川インター店", rate: 4.6 }, { id: 'dstation_numata', area: '沼田', name: "D'ステーション沼田店", rate: 4.6 }, { id: 'dstation_tomioka', area: '富岡', name: "D'ステーション富岡店", rate: 4.6 }, { id: 'dstation_annaka', area: '安中', name: "D'ステーション安中店", rate: 4.6 }, { id: 'dstation_nakanojo', area: '吾妻', name: "D'ステーション中之条店", rate: 4.6 }, { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.2 }, { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.2 }, { id: 'bigmarch_kiryu', area: 'みどり', name: 'ビックマーチ桐生店', rate: 5.2 }, { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.2 }, { id: 'ps_brand_isesaki', area: '伊勢崎', name: 'PSブランド伊勢崎店(47枚)', rate: 4.7 }, { id: 'ps_brand_ota', area: '太田', name: 'PSブランド太田店(20スロ)', rate: 5.0 }, { id: 'bigtsubame_takasaki', area: '高崎', name: 'ビックつばめ高崎店', rate: 4.6 }, { id: 'slot_sanei', area: '前橋', name: 'スロット サンエイ', rate: 4.6 }, { id: 'alive_ota', area: '太田', name: 'ALIVE 太田店', rate: 4.6 }, { id: 'asuka_yabuzuka', area: '太田', name: 'アスカ薮塚店', rate: 4.6 }, { id: 'ciao_numata', area: '沼田', name: 'チャオ 沼田店', rate: 4.6 }, { id: 'other', area: '他', name: 'その他店舗', rate: 4.6 } ];  const MACHINES = { my5: 'マイジャグラーV', my6: 'マイジャグラーVI', gogo3: 'Sゴーゴージャグラー3KA', neo_im: 'ネオアイムジャグラーEX', funky2: 'ファンキージャグラー2', happy3: 'ハッピージャグラーV Ⅲ', girls_ss: 'ジャグラーガールズSS', mr_jug: 'ミスタージャグラー', ultra_miracle: 'ウルトラミラクルジャグラー', hanabi_bt: '新ハナビ / BT技術介入機' };  let sbClient = null; let allEvents = []; const initJst = getJstDateObj(); let viewYear = initJst.getFullYear(); let viewMonth = initJst.getMonth() + 1; let selectedDateStr = getJstDateStr(); let filterTag = 'ALL'; let listSort = 'date_desc'; let chartRange = '12m';  let editingId = null; let activeAmtField = 'invest'; let modalInvStr = '0'; let modalRecStr = '0'; let isSubmittingModal = false;  let deviceUserId = localStorage.getItem('jug_user_id'); if (!deviceUserId) { deviceUserId = 'usr_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('jug_user_id', deviceUserId); }  function getSbUrl() { return (localStorage.getItem('jug_sb_url') \vert{}\vert{} DEFAULT_SB_URL).trim(); } function getSbKey() { return (localStorage.getItem('jug_sb_key') \vert{}\vert{} DEFAULT_SB_KEY).trim(); } function getGroupCode() { return (localStorage.getItem('jug_group_code') \vert{}\vert{} DEFAULT_GROUP_CODE).trim(); }  function getHallRate(hallId) { try { const custom = JSON.parse(localStorage.getItem('jug_v9_hall_rates') \vert{}\vert{} '{}'); if (custom[hallId] && custom[hallId] > 0) return Number(custom[hallId]); } catch (e) {} const h = GUNMA_HALLS.find(x => x.id === hallId); return h ? h.rate : 4.6; }  function fmtYen(n, withPlus = false) { const num = Math.round(Number(n) \vert{}\vert{} 0); if (num < 0) return `-¥${Math.abs(num).toLocaleString()}`;
-  return `${withPlus && num > 0 ? '+' : ''}¥${num.toLocaleString()}`;
+  return jst.getFullYear() + '-' + String(jst.getMonth() + 1).padStart(2, '0') + '-' + String(jst.getDate()).padStart(2, '0');
+}
+function safeDateStr(s) {
+  if (typeof s === 'string') {
+    const m = s.trim().replace(/\//g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  }
+  return getJstDateStr();
+}
+function goApp(targetFile) {
+  const proto = window.location.protocol;
+  if (proto === 'content:' || proto === 'blob:' || proto === 'data:') {
+    alert('現在のビューア環境では別ファイルへの直接移動が制限されています。Chrome本体から「' + targetFile + '」を開いてください。');
+    return;
+  }
+  window.location.href = targetFile;
+}
+
+const GUNMA_HALLS = [
+  { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 4.6 },
+  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 4.6 },
+  { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 4.6 },
+  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 4.6 },
+  { id: 'dstation_ota', area: '太田', name: "スーパーD'ステーション太田店", rate: 4.6 },
+  { id: 'dstation_ota_yajima', area: '太田', name: "D'ステーション太田矢島店", rate: 4.6 },
+  { id: 'dstation_takasaki', area: '高崎', name: "スーパーD'ステーション高崎本店", rate: 4.6 },
+  { id: 'dstation_kuragano', area: '高崎', name: "スーパーD'ステーション倉賀野店", rate: 4.6 },
+  { id: 'dstation_kaneko', area: '高崎', name: "スーパーD'ステーション金古店", rate: 4.6 },
+  { id: 'dstation_maebashi_otone', area: '前橋', name: "スーパーD'ステーション前橋大利根店", rate: 4.6 },
+  { id: 'dstation_maebashi_wakamiya', area: '前橋', name: "D'ステーション前橋若宮店", rate: 4.6 },
+  { id: 'dstation_garden_maebashi', area: '前橋', name: "スーパーD'ステーションガーデン前橋店", rate: 4.6 },
+  { id: 'dstation_isesaki', area: '伊勢崎', name: "D'ステーション伊勢崎店", rate: 4.6 },
+  { id: 'dstation_omama', area: 'みどり', name: "スーパーD'ステーション大間々店", rate: 4.6 },
+  { id: 'dstation_tatebayashi', area: '館林', name: "D'ステーション館林店", rate: 4.6 },
+  { id: 'dstation_shibukawa_inter', area: '渋川', name: "D'ステーション渋川インター店", rate: 4.6 },
+  { id: 'dstation_numata', area: '沼田', name: "D'ステーション沼田店", rate: 4.6 },
+  { id: 'dstation_tomioka', area: '富岡', name: "D'ステーション富岡店", rate: 4.6 },
+  { id: 'dstation_annaka', area: '安中', name: "D'ステーション安中店", rate: 4.6 },
+  { id: 'dstation_nakanojo', area: '吾妻', name: "D'ステーション中之条店", rate: 4.6 },
+  { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.2 },
+  { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.2 },
+  { id: 'bigmarch_kiryu', area: 'みどり', name: 'ビックマーチ桐生店', rate: 5.2 },
+  { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.2 },
+  { id: 'ps_brand_isesaki', area: '伊勢崎', name: 'PSブランド伊勢崎店(47枚)', rate: 4.7 },
+  { id: 'ps_brand_ota', area: '太田', name: 'PSブランド太田店(20スロ)', rate: 5.0 },
+  { id: 'bigtsubame_takasaki', area: '高崎', name: 'ビックつばめ高崎店', rate: 4.6 },
+  { id: 'slot_sanei', area: '前橋', name: 'スロット サンエイ', rate: 4.6 },
+  { id: 'alive_ota', area: '太田', name: 'ALIVE 太田店', rate: 4.6 },
+  { id: 'asuka_yabuzuka', area: '太田', name: 'アスカ薮塚店', rate: 4.6 },
+  { id: 'ciao_numata', area: '沼田', name: 'チャオ 沼田店', rate: 4.6 },
+  { id: 'other', area: '他', name: 'その他店舗', rate: 4.6 }
+];
+
+const MACHINES = {
+  my5: 'マイジャグラーV', my6: 'マイジャグラーVI', gogo3: 'Sゴーゴージャグラー3KA',
+  neo_im: 'ネオアイムジャグラーEX', funky2: 'ファンキージャグラー2', happy3: 'ハッピージャグラーV Ⅲ',
+  girls_ss: 'ジャグラーガールズSS', mr_jug: 'ミスタージャグラー', ultra_miracle: 'ウルトラミラクルジャグラー',
+  hanabi_bt: '新ハナビ / BT技術介入機'
+};
+
+let sbClient = null;
+let sbClientSig = '';
+let allEvents = [];
+const initJst = getJstDateObj();
+let viewYear = initJst.getFullYear();
+let viewMonth = initJst.getMonth() + 1;
+let selectedDateStr = getJstDateStr();
+let currentPage = 'calendar';
+let filterTag = 'ALL';
+let listSort = 'date_desc';
+let chartRange = '12m';
+let showAllGroups = readCfg('jug_ledger_all_groups', '0') === '1';
+let discoveredGroups = {};
+let autoFallbackActive = false;
+
+let editingId = null;
+let activeAmtField = 'invest';
+let modalInvStr = '0';
+let modalRecStr = '0';
+let isSubmittingModal = false;
+let isSyncing = false;
+
+let deviceUserId = readCfg('jug_user_id', '');
+if (!deviceUserId) {
+  deviceUserId = 'usr_' + Math.random().toString(36).slice(2, 10);
+  try { localStorage.setItem('jug_user_id', deviceUserId); } catch (e) {}
+}
+
+function getSbUrl() { return readCfg('jug_sb_url', DEFAULT_SB_URL); }
+function getSbKey() { return readCfg('jug_sb_key', DEFAULT_SB_KEY); }
+function getGroupCode() { return readCfg('jug_group_code', DEFAULT_GROUP_CODE); }
+
+function fetchWithTimeout(resource, options) {
+  const opts = options ? options : {};
+  if (typeof AbortController === 'undefined') return fetch(resource, opts);
+  const controller = new AbortController();
+  const tid = setTimeout(function() { controller.abort(); }, 12000);
+  const merged = Object.assign({}, opts, { signal: controller.signal });
+  return fetch(resource, merged).finally(function() { clearTimeout(tid); });
+}
+
+function getOrCreateSbClient(url, key) {
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
+  const sig = url + '::' + key;
+  if (!sbClient || sbClientSig !== sig) {
+    sbClient = window.supabase.createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: fetchWithTimeout }
+    });
+    sbClientSig = sig;
+  }
+  return sbClient;
+}
+
+function getHallRate(hallId) {
+  try {
+    const custom = JSON.parse(localStorage.getItem('jug_v9_hall_rates') || '{}');
+    if (custom[hallId] && Number(custom[hallId]) > 0) return Number(custom[hallId]);
+  } catch (e) {}
+  const h = GUNMA_HALLS.find(function(x) { return x.id === hallId; });
+  return h ? h.rate : 4.6;
+}
+
+function fmtYen(n, withPlus) {
+  const num = Math.round(Number(n) || 0);
+  if (num < 0) return '-¥' + Math.abs(num).toLocaleString();
+  return (withPlus && num > 0 ? '+' : '') + '¥' + num.toLocaleString();
 }
 function fmtShortAmt(n) {
   const num = Math.round(Number(n) || 0);
   if (num === 0) return '0';
-  return num > 0 ? `${num.toLocaleString()}` : `-${Math.abs(num).toLocaleString()}`;
+  return num > 0 ? num.toLocaleString() : '-' + Math.abs(num).toLocaleString();
 }
 function amtColor(n) {
   if (n > 0) return 'var(--recover)';
@@ -623,61 +574,309 @@ function amtColor(n) {
   return 'var(--text)';
 }
 
+function updateAllGroupsBtnUI() {
+  const btn = document.getElementById('btnToggleAllGroups');
+  if (!btn) return;
+  btn.textContent = '📂 全合言葉を表示: ' + (showAllGroups ? 'ON' : 'OFF');
+  btn.style.borderColor = showAllGroups ? 'var(--gold)' : 'var(--border)';
+  btn.style.color = showAllGroups ? 'var(--gold)' : 'var(--text)';
+}
+
 function initConfig() {
   document.getElementById('setSbUrl').value = getSbUrl();
   document.getElementById('setSbKey').value = getSbKey();
   document.getElementById('setGroupCode').value = getGroupCode();
+  updateAllGroupsBtnUI();
 
-  document.getElementById('modalHall').innerHTML = GUNMA_HALLS.map(h =>
-    `<option value="${h.id}">${h.area !== '他' ? '[' + h.area + '] ' : ''}${h.name}</option>`
-  ).join('');
-  document.getElementById('modalMachine').innerHTML = Object.entries(MACHINES).map(([k, v]) =>
-    `<option value="${k}">${v}</option>` ).join('');  try { const cached = JSON.parse(localStorage.getItem('jug_ledger_cache') \vert{}\vert{} '[]'); if (Array.isArray(cached) && cached.length > 0) allEvents = cached; } catch (e) {} }  function saveCloudSettings() { const u = document.getElementById('setSbUrl').value.trim() \vert{}\vert{} DEFAULT_SB_URL; const k = document.getElementById('setSbKey').value.trim() \vert{}\vert{} DEFAULT_SB_KEY; const g = document.getElementById('setGroupCode').value.trim() \vert{}\vert{} DEFAULT_GROUP_CODE; localStorage.setItem('jug_sb_url', u); localStorage.setItem('jug_sb_key', k); localStorage.setItem('jug_group_code', g); syncFromSupabase(true); }  async function syncFromSupabase(manual = false) { const url = getSbUrl(); const key = getSbKey(); const pill = document.getElementById('syncStatusPill'); const cloudBtn = document.getElementById('btnCloudSync');  if (!url \vert{}\vert{} !key) { pill.textContent = 'ローカル保存中'; pill.className = 'sync-pill'; renderAll(); return; }  try { sbClient = window.supabase.createClient(url, key); const { data, error } = await sbClient .from('play_logs') .select('*') .eq('group_code', getGroupCode()) .order('play_date', { ascending: false }) .order('created_at', { ascending: true });  if (error) throw error;  const remoteEvents = (data \vert{}\vert{} []).map(r => { const inv = Number(r.invest_yen) \vert{}\vert{} 0; const diff = Number(r.profit_yen) \vert{}\vert{} 0; const rec = Math.max(0, inv + diff); const hObj = GUNMA_HALLS.find(x => x.id === r.hall_id); const mName = MACHINES[r.machine_code] \vert{}\vert{} r.machine_code \vert{}\vert{} ''; return { id: r.id, date: r.play_date, hallId: r.hall_id \vert{}\vert{} 'other', hallName: hObj ? hObj.name : (r.hall_id \vert{}\vert{} '店舗未指定'), machineCode: r.machine_code \vert{}\vert{} 'my5', machineName: mName, unitNo: r.unit_no \vert{}\vert{} 0, invest: inv, recover: rec, profit: diff, memo: r.memo \vert{}\vert{} '', myGames: r.my_games \vert{}\vert{} 0, big: r.big_count \vert{}\vert{} 0, reg: r.reg_count \vert{}\vert{} 0, estSetting: r.est_setting \vert{}\vert{} 0, createdAt: r.created_at \vert{}\vert{} r.play_date }; });  // 未送信のローカル作成データ(loc_)があれば保持して合流 const pendingLocals = allEvents.filter(e => String(e.id).startsWith('loc_')); allEvents = [...pendingLocals, ...remoteEvents];  localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); pill.textContent = `同期済 (${remoteEvents.length}件)`;
+  document.getElementById('modalHall').innerHTML = GUNMA_HALLS.map(function(h) {
+    return '<option value="' + h.id + '">' + (h.area !== '他' ? '[' + h.area + '] ' : '') + escHtml(h.name) + '</option>';
+  }).join('');
+  document.getElementById('modalMachine').innerHTML = Object.entries(MACHINES).map(function(pair) {
+    return '<option value="' + pair[0] + '">' + escHtml(pair[1]) + '</option>';
+  }).join('');
+
+  try {
+    const cached = JSON.parse(localStorage.getItem('jug_ledger_cache') || '[]');
+    if (Array.isArray(cached) && cached.length > 0) {
+      allEvents = cached.map(function(e) {
+        return Object.assign({}, e, {
+          date: safeDateStr(e.date),
+          invest: Number(e.invest) || 0,
+          recover: Number(e.recover) || 0,
+          profit: Number(e.profit) || 0
+        });
+      });
+    }
+  } catch (e) {}
+}
+
+function saveCloudSettings() {
+  const u = document.getElementById('setSbUrl').value.trim() || DEFAULT_SB_URL;
+  const k = document.getElementById('setSbKey').value.trim() || DEFAULT_SB_KEY;
+  const g = document.getElementById('setGroupCode').value.trim() || DEFAULT_GROUP_CODE;
+  try {
+    localStorage.setItem('jug_sb_url', u);
+    localStorage.setItem('jug_sb_key', k);
+    localStorage.setItem('jug_group_code', g);
+  } catch (e) {}
+  syncFromSupabase(true);
+}
+
+function resetDefaultConnection() {
+  try {
+    localStorage.setItem('jug_sb_url', DEFAULT_SB_URL);
+    localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY);
+  } catch (e) {}
+  document.getElementById('setSbUrl').value = DEFAULT_SB_URL;
+  document.getElementById('setSbKey').value = DEFAULT_SB_KEY;
+  sbClient = null; sbClientSig = '';
+  syncFromSupabase(true);
+}
+
+function toggleShowAllGroups() {
+  showAllGroups = !showAllGroups;
+  try { localStorage.setItem('jug_ledger_all_groups', showAllGroups ? '1' : '0'); } catch (e) {}
+  updateAllGroupsBtnUI();
+  syncFromSupabase(true);
+}
+
+function switchGroupAndSync(code) {
+  showAllGroups = false;
+  try {
+    localStorage.setItem('jug_ledger_all_groups', '0');
+    localStorage.setItem('jug_group_code', code);
+  } catch (e) {}
+  document.getElementById('setGroupCode').value = code;
+  updateAllGroupsBtnUI();
+  syncFromSupabase(true);
+}
+
+function mapRowToEvent(r) {
+  const rawInv = Math.max(0, Number(r.invest_yen) || 0);
+  const diff = Number(r.profit_yen) || 0;
+  let inv = rawInv;
+  let rec = rawInv + diff;
+  if (rec < 0) {
+    const rate = getHallRate(r.hall_id);
+    rec = Math.round(((Number(r.recover_coins) || 0) / rate) * 100);
+    inv = Math.max(0, rec - diff);
+  }
+  const hObj = GUNMA_HALLS.find(function(x) { return x.id === r.hall_id; });
+  const mName = MACHINES[r.machine_code] || r.machine_code || '';
+  return {
+    id: r.id,
+    groupCode: r.group_code || '',
+    date: safeDateStr(r.play_date),
+    hallId: r.hall_id || 'other',
+    hallName: hObj ? hObj.name : (r.hall_id || '店舗未指定'),
+    machineCode: r.machine_code || 'my5',
+    machineName: mName,
+    unitNo: Number(r.unit_no) || 0,
+    invest: inv,
+    recover: rec,
+    profit: diff,
+    memo: r.memo || '',
+    myGames: Number(r.my_games) || 0,
+    big: Number(r.big_count) || 0,
+    reg: Number(r.reg_count) || 0,
+    estSetting: Number(r.est_setting) || 0
+  };
+}
+
+function renderRescueBanner() {
+  const banner = document.getElementById('rescueBanner');
+  const setBox = document.getElementById('discoveredGroupsBox');
+  const curGrp = getGroupCode();
+  const entries = Object.entries(discoveredGroups);
+  const otherEntries = entries.filter(function(pair) { return pair[0] !== curGrp; });
+
+  if (setBox) {
+    if (entries.length > 0) {
+      setBox.innerHTML = 'クラウド上の合言葉別データ: ' + entries.map(function(pair) {
+        const g = pair[0] ? pair[0] : '(空欄)';
+        return '<button type="button" class="rescue-chip sub" onclick="switchGroupAndSync(\'' + escHtml(pair[0]) + '\')">' + escHtml(g) + ' (' + pair[1] + '件)</button>';
+      }).join('');
+    } else {
+      setBox.textContent = 'クラウド上の収支記録: 0件';
+    }
+  }
+  if (!banner) return;
+  if (autoFallbackActive) {
+    const chips = otherEntries.map(function(pair) {
+      return '<button type="button" class="rescue-chip" onclick="switchGroupAndSync(\'' + escHtml(pair[0]) + '\')">合言葉「' + escHtml(pair[0] || '空欄') + '」(' + pair[1] + '件)に設定固定</button>';
+    }).join('');
+    banner.style.display = 'block';
+    banner.innerHTML = '<div>📂 現在の合言葉「<b>' + escHtml(curGrp) + '</b>」は0件だったため、クラウド上の過去記録をすべて自動復元して表示しています。</div>' + chips;
+  } else if (!showAllGroups && otherEntries.length > 0) {
+    const chips = otherEntries.map(function(pair) {
+      return '<button type="button" class="rescue-chip" onclick="switchGroupAndSync(\'' + escHtml(pair[0]) + '\')">「' + escHtml(pair[0] || '空欄') + '」(' + pair[1] + '件)へ切替</button>';
+    }).join('') + '<button type="button" class="rescue-chip sub" onclick="toggleShowAllGroups()">すべて合算表示</button>';
+    banner.style.display = 'block';
+    banner.innerHTML = '<div>💡 別の合言葉で保存された過去の収支記録も見つかっています：</div>' + chips;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+async function fetchPlayLogsWithClient(client) {
+  const curGrp = getGroupCode();
+  const groupScan = await client.from('play_logs').select('group_code').order('play_date', { ascending: false }).limit(5000);
+  if (groupScan.error) throw groupScan.error;
+
+  discoveredGroups = {};
+  (groupScan.data || []).forEach(function(r) {
+    const g = r.group_code || '';
+    discoveredGroups[g] = (discoveredGroups[g] || 0) + 1;
+  });
+
+  const totalCloudCount = Object.values(discoveredGroups).reduce(function(a, b) { return a + b; }, 0);
+  const currentGroupCount = discoveredGroups[curGrp] || 0;
+  autoFallbackActive = (!showAllGroups && currentGroupCount === 0 && totalCloudCount > 0);
+  const fetchAll = showAllGroups || autoFallbackActive;
+
+  const allRows = [];
+  let from = 0;
+  while (from < 10000) {
+    let q = client.from('play_logs').select('*').order('play_date', { ascending: false }).order('created_at', { ascending: true });
+    if (!fetchAll) q = q.eq('group_code', curGrp);
+    const res = await q.range(from, from + 999);
+    if (res.error) throw res.error;
+    if (!res.data || res.data.length === 0) break;
+    allRows.push.apply(allRows, res.data);
+    if (res.data.length < 1000) break;
+    from += 1000;
+  }
+  return allRows;
+}
+
+async function syncFromSupabase(manual) {
+  if (isSyncing) return;
+  let url = getSbUrl();
+  let key = getSbKey();
+  const pill = document.getElementById('syncStatusPill');
+  const cloudBtn = document.getElementById('btnCloudSync');
+
+  if (!url || !key) {
+    pill.textContent = 'ローカル保存中'; pill.className = 'sync-pill';
+    renderActivePage(); return;
+  }
+  let client = getOrCreateSbClient(url, key);
+  if (!client) {
+    pill.textContent = 'オフライン(キャッシュ表示)'; pill.className = 'sync-pill err';
+    renderActivePage(); return;
+  }
+
+  isSyncing = true;
+  if (manual) pill.textContent = '同期中...';
+  try {
+    let allRows;
+    try {
+      allRows = await fetchPlayLogsWithClient(client);
+    } catch (firstErr) {
+      if (url !== DEFAULT_SB_URL || key !== DEFAULT_SB_KEY) {
+        url = DEFAULT_SB_URL; key = DEFAULT_SB_KEY;
+        try { localStorage.setItem('jug_sb_url', url); localStorage.setItem('jug_sb_key', key); } catch (e) {}
+        document.getElementById('setSbUrl').value = url;
+        document.getElementById('setSbKey').value = key;
+        client = getOrCreateSbClient(url, key);
+        allRows = await fetchPlayLogsWithClient(client);
+      } else {
+        throw firstErr;
+      }
+    }
+
+    const remoteEvents = allRows.map(mapRowToEvent);
+    const pendingLocals = allEvents.filter(function(e) { return String(e.id).indexOf('loc_') === 0; });
+    allEvents = pendingLocals.concat(remoteEvents);
+
+    try { localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); } catch (e) {}
+    const modeLabel = (showAllGroups || autoFallbackActive) ? '全件同期 ' : '同期済 ';
+    pill.textContent = modeLabel + '(' + remoteEvents.length + '件)';
     pill.className = 'sync-pill ok';
     cloudBtn.classList.add('active');
-    renderAll();
+    renderRescueBanner();
+    renderActivePage();
   } catch (e) {
-    console.error(e);
-    pill.textContent = '同期エラー';
-    pill.className = 'sync-pill err';
-    renderAll();
+    const msg = (e && e.name === 'AbortError') ? '通信タイムアウト' : '同期エラー(キャッシュ保持)';
+    pill.textContent = msg; pill.className = 'sync-pill err';
+    renderActivePage();
+    if (manual) alert('クラウド同期エラー: ' + (e.message || msg));
+  } finally {
+    isSyncing = false;
   }
 }
 
 function getFilteredEvents() {
   if (filterTag === 'ALL') return allEvents;
-  return allEvents.filter(e => e.hallId === filterTag || e.machineCode === filterTag);
+  return allEvents.filter(function(e) { return e.hallId === filterTag || e.machineCode === filterTag; });
 }
 function getMonthEvents(y, m) {
-  const prefix = `${y}-${String(m).padStart(2, '0')}`;
-  return getFilteredEvents().filter(e => (e.date || '').startsWith(prefix));
+  const prefix = y + '-' + String(m).padStart(2, '0');
+  return getFilteredEvents().filter(function(e) { return (e.date || '').indexOf(prefix) === 0; });
 }
 
+function jumpToYearMonth(y, m, latestDate) {
+  viewYear = y; viewMonth = m;
+  selectedDateStr = latestDate || (y + '-' + String(m).padStart(2, '0') + '-01');
+  renderActivePage();
+}
 function shiftMonth(delta) {
   viewMonth += delta;
   if (viewMonth > 12) { viewMonth = 1; viewYear++; }
   if (viewMonth < 1) { viewMonth = 12; viewYear--; }
-  selectedDateStr = `${viewYear}-${String(viewMonth).padStart(2, '0')}-01`;
-  renderAll();
+  selectedDateStr = viewYear + '-' + String(viewMonth).padStart(2, '0') + '-01';
+  renderActivePage();
 }
-
-function renderCalendar() {
-  const label = `${viewYear}年${viewMonth}月`;
+function syncMonthLabels() {
+  const label = viewYear + '年' + viewMonth + '月';
   document.getElementById('calHeaderMonth').textContent = label;
   document.getElementById('listMonthLabel').textContent = label;
   document.getElementById('ledgerMonthLabel').textContent = label;
+}
 
+function renderCalendar() {
+  syncMonthLabels();
   const weekStart = parseInt(document.getElementById('setWeekStart').value, 10) || 0;
   const daysHeader = weekStart === 1 ? ['月','火','水','木','金','土','日'] : ['日','月','火','水','木','金','土'];
-  document.getElementById('calWeekdays').innerHTML = daysHeader.map(d => `<div>${d}</div>`).join('');  const firstDay = new Date(viewYear, viewMonth - 1, 1).getDay(); const offset = weekStart === 1 ? (firstDay === 0 ? 6 : firstDay - 1) : firstDay; const lastDate = new Date(viewYear, viewMonth, 0).getDate();  const mEvents = getMonthEvents(viewYear, viewMonth); const dailyMap = {}; let monthProfit = 0; mEvents.forEach(e => { dailyMap[e.date] = (dailyMap[e.date] \vert{}\vert{} 0) + e.profit; monthProfit += e.profit; });  const mTotalEl = document.getElementById('calMonthTotal'); mTotalEl.textContent = fmtYen(monthProfit); mTotalEl.style.color = amtColor(monthProfit);  let html = ''; for (let i = 0; i < offset; i++) html += `<div></div>`; for (let d = 1; d <= lastDate; d++) { const dStr = `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  document.getElementById('calWeekdays').innerHTML = daysHeader.map(function(d) { return '<div>' + d + '</div>'; }).join('');
+
+  const firstDay = new Date(viewYear, viewMonth - 1, 1).getDay();
+  const offset = weekStart === 1 ? (firstDay === 0 ? 6 : firstDay - 1) : firstDay;
+  const lastDate = new Date(viewYear, viewMonth, 0).getDate();
+
+  const mEvents = getMonthEvents(viewYear, viewMonth);
+  const dailyMap = {};
+  let monthProfit = 0;
+  mEvents.forEach(function(e) {
+    dailyMap[e.date] = (dailyMap[e.date] || 0) + e.profit;
+    monthProfit += e.profit;
+  });
+
+  const mTotalEl = document.getElementById('calMonthTotal');
+  mTotalEl.textContent = fmtYen(monthProfit, false);
+  mTotalEl.style.color = amtColor(monthProfit);
+
+  const jumpBox = document.getElementById('latestMonthJumpBox');
+  const filteredAll = getFilteredEvents();
+  if (mEvents.length === 0 && filteredAll.length > 0) {
+    const sortedDates = filteredAll.map(function(e) { return e.date; }).sort();
+    const latestD = sortedDates[sortedDates.length - 1];
+    const parts = latestD.split('-').map(Number);
+    jumpBox.innerHTML = '<button type="button" class="rescue-chip" onclick="jumpToYearMonth(' + parts[0] + ',' + parts[1] + ',\'' + latestD + '\')">📅 直近の記録がある ' + parts[0] + '年' + parts[1] + '月 へ移動 (全' + filteredAll.length + '件)</button>';
+  } else {
+    jumpBox.innerHTML = '';
+  }
+
+  let html = '';
+  for (let i = 0; i < offset; i++) html += '<div></div>';
+  for (let d = 1; d <= lastDate; d++) {
+    const dStr = viewYear + '-' + String(viewMonth).padStart(2, '0') + '-' + String(d).padStart(2, '0');
     const hasData = Object.prototype.hasOwnProperty.call(dailyMap, dStr);
     const val = dailyMap[dStr] || 0;
     const isSel = dStr === selectedDateStr;
-    html += `
-      <div class="cal-cell ${isSel ? 'selected' : ''}" onclick="selectDay('${dStr}')">
-        <div class="cal-day">${d}</div>
-        <div class="cal-amt" style="color:${hasData ? amtColor(val) : 'transparent'}">${hasData ? fmtShortAmt(val) : '0'}</div>
-      </div>`;
+    html += '<div class="cal-cell ' + (isSel ? 'selected' : '') + '" onclick="selectDay(\'' + dStr + '\')">' +
+      '<div class="cal-day">' + d + '</div>' +
+      '<div class="cal-amt" style="color:' + (hasData ? amtColor(val) : 'transparent') + '">' + (hasData ? fmtShortAmt(val) : '0') + '</div></div>';
   }
   document.getElementById('calGrid').innerHTML = html;
   renderSelectedDayCard();
@@ -686,21 +885,34 @@ function renderCalendar() {
 function selectDay(dStr) { selectedDateStr = dStr; renderCalendar(); }
 
 function renderSelectedDayCard() {
-  const [y, m, d] = selectedDateStr.split('-').map(Number);
-  document.getElementById('selectedDayTitle').textContent = `${y}年${m}月${d}日`;  const order = document.getElementById('setSameDayOrder').value; let dayEvs = getFilteredEvents().filter(e => e.date === selectedDateStr); if (order === 'desc') dayEvs = [...dayEvs].reverse();  const dayTotal = dayEvs.reduce((acc, e) => acc + e.profit, 0); const dtEl = document.getElementById('selectedDayTotal'); dtEl.textContent = fmtYen(dayTotal); dtEl.style.color = amtColor(dayTotal);  const box = document.getElementById('selectedDayEvents'); if (dayEvs.length === 0) { box.innerHTML = ''; return; }  box.innerHTML = dayEvs.map(e => { const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(1) + '\%' : '---'; const gameTag = e.myGames > 0 ? ` [${e.myGames}G B${e.big} R${e.reg}]` : '';
-    const subTag = `${e.hallName} /${e.machineName}${e.unitNo ? ' (#' + e.unitNo + ')' : ''}${gameTag}`;
-    return `
-      <div class="stat-row-card" onclick="openEventModal('${e.id}')" style="cursor:pointer;">
-        <div>
-          <div style="font-size:11px;color:var(--gold);margin-bottom:4px;">${subTag}${e.memo ? '・' + e.memo : ''}</div>
-          <div class="mini-cols">
-            <div><div class="mini-col-label">投資金額</div><div class="mini-col-val c-inv">¥${e.invest.toLocaleString()}</div></div>
-            <div><div class="mini-col-label">回収金額</div><div class="mini-col-val c-rec">¥${e.recover.toLocaleString()}</div></div>
-            <div><div class="mini-col-label">回収率</div><div class="mini-col-val">${rate}</div></div>
-          </div>
-        </div>
-        <div style="font-size:18px;font-weight:800;color:${amtColor(e.profit)};">${fmtYen(e.profit)}</div>
-      </div>`;
+  const parts = safeDateStr(selectedDateStr).split('-').map(Number);
+  document.getElementById('selectedDayTitle').textContent = parts[0] + '年' + parts[1] + '月' + parts[2] + '日';
+
+  const order = document.getElementById('setSameDayOrder').value;
+  let dayEvs = getFilteredEvents().filter(function(e) { return e.date === selectedDateStr; });
+  if (order === 'desc') dayEvs = dayEvs.slice().reverse();
+
+  const dayTotal = dayEvs.reduce(function(acc, e) { return acc + e.profit; }, 0);
+  const dtEl = document.getElementById('selectedDayTotal');
+  dtEl.textContent = fmtYen(dayTotal, false);
+  dtEl.style.color = amtColor(dayTotal);
+
+  const box = document.getElementById('selectedDayEvents');
+  if (dayEvs.length === 0) { box.innerHTML = ''; return; }
+
+  box.innerHTML = dayEvs.map(function(e) {
+    const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(1) + '%' : '---';
+    const gameTag = e.myGames > 0 ? ' [' + e.myGames + 'G B' + e.big + ' R' + e.reg + ']' : '';
+    const subTag = escHtml(e.hallName) + ' / ' + escHtml(e.machineName) + (e.unitNo ? ' (#' + escHtml(e.unitNo) + ')' : '') + gameTag;
+    const safeId = escHtml(e.id);
+    return '<div class="stat-row-card" onclick="openEventModal(\'' + safeId + '\')" style="cursor:pointer;">' +
+      '<div><div style="font-size:11px;color:var(--gold);margin-bottom:4px;">' + subTag + (e.memo ? '・' + escHtml(e.memo) : '') + '</div>' +
+      '<div class="mini-cols">' +
+      '<div><div class="mini-col-label">投資金額</div><div class="mini-col-val c-inv">¥' + e.invest.toLocaleString() + '</div></div>' +
+      '<div><div class="mini-col-label">回収金額</div><div class="mini-col-val c-rec">¥' + e.recover.toLocaleString() + '</div></div>' +
+      '<div><div class="mini-col-label">回収率</div><div class="mini-col-val">' + rate + '</div></div>' +
+      '</div></div>' +
+      '<div style="font-size:18px;font-weight:800;color:' + amtColor(e.profit) + ';">' + fmtYen(e.profit, false) + '</div></div>';
   }).join('');
 }
 
@@ -713,95 +925,453 @@ function toggleSortOrder() {
 }
 
 function renderList() {
+  syncMonthLabels();
   const q = (document.getElementById('listSearchInput').value || '').trim().toLowerCase();
-  let evs = getMonthEvents(viewYear, viewMonth);
+  let evs = q ? getFilteredEvents() : getMonthEvents(viewYear, viewMonth);
   if (q) {
-    evs = evs.filter(e =>
-      (e.memo || '').toLowerCase().includes(q) ||
-      (e.hallName || '').toLowerCase().includes(q) ||
-      (e.machineName || '').toLowerCase().includes(q) ||
-      String(e.unitNo || '').includes(q)
-    );
+    evs = evs.filter(function(e) {
+      return (e.memo || '').toLowerCase().indexOf(q) !== -1 ||
+        (e.hallName || '').toLowerCase().indexOf(q) !== -1 ||
+        (e.machineName || '').toLowerCase().indexOf(q) !== -1 ||
+        String(e.unitNo || '').indexOf(q) !== -1;
+    });
   }
-  evs = [...evs].sort((a, b) => {
+  evs = evs.slice().sort(function(a, b) {
     if (listSort === 'date_asc') return a.date.localeCompare(b.date);
     if (listSort === 'profit_desc') return b.profit - a.profit;
     if (listSort === 'profit_asc') return a.profit - b.profit;
     return b.date.localeCompare(a.date);
   });
 
-  document.getElementById('listCountLabel').textContent = `${evs.length}件`;
+  document.getElementById('listCountLabel').textContent = evs.length + '件' + (q ? ' (全期間検索)' : '');
   const container = document.getElementById('listItemsContainer');
   if (evs.length === 0) {
-    container.innerHTML = `<div style="text-align:center;color:var(--muted);padding:32px 0;">該当する実戦データがありません</div>`;
+    container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:32px 0;">該当する実戦データがありません</div>';
     return;
   }
-  container.innerHTML = evs.map(e => {
-    const [y, m, d] = e.date.split('-').map(Number);
+  container.innerHTML = evs.map(function(e) {
+    const p = safeDateStr(e.date).split('-').map(Number);
     const rate = e.invest > 0 ? ((e.recover / e.invest) * 100).toFixed(1) + '%' : '---';
-    return `
-      <div class="list-item" onclick="openEventModal('${e.id}')">
-        <div>
-          <div style="font-size:15px;font-weight:700;margin-bottom:2px;">${y}年${m}月${d}日</div>
-          <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">${e.hallName} ｜${e.machineName}${e.unitNo ? ' #' + e.unitNo : ''} ${e.memo ? '(' + e.memo + ')' : ''}</div>
-          <div class="mini-cols">
-            <div><div class="mini-col-label">投資金額</div><div class="mini-col-val c-inv">¥${e.invest.toLocaleString()}</div></div>
-            <div><div class="mini-col-label">回収金額</div><div class="mini-col-val c-rec">¥${e.recover.toLocaleString()}</div></div>
-            <div><div class="mini-col-label">回収率</div><div class="mini-col-val">${rate}</div></div>
-          </div>
-        </div>
-        <div style="font-size:18px;font-weight:800;color:${amtColor(e.profit)};">${fmtYen(e.profit)}</div>
-      </div>`;
+    const safeId = escHtml(e.id);
+    return '<div class="list-item" onclick="openEventModal(\'' + safeId + '\')">' +
+      '<div><div style="font-size:15px;font-weight:700;margin-bottom:2px;">' + p[0] + '年' + p[1] + '月' + p[2] + '日</div>' +
+      '<div style="font-size:11px;color:var(--muted);margin-bottom:5px;">' + escHtml(e.hallName) + ' ｜ ' + escHtml(e.machineName) + (e.unitNo ? ' #' + escHtml(e.unitNo) : '') + (e.memo ? ' (' + escHtml(e.memo) + ')' : '') + '</div>' +
+      '<div class="mini-cols">' +
+      '<div><div class="mini-col-label">投資金額</div><div class="mini-col-val c-inv">¥' + e.invest.toLocaleString() + '</div></div>' +
+      '<div><div class="mini-col-label">回収金額</div><div class="mini-col-val c-rec">¥' + e.recover.toLocaleString() + '</div></div>' +
+      '<div><div class="mini-col-label">回収率</div><div class="mini-col-val">' + rate + '</div></div>' +
+      '</div></div>' +
+      '<div style="font-size:18px;font-weight:800;color:' + amtColor(e.profit) + ';">' + fmtYen(e.profit, false) + '</div></div>';
   }).join('');
 }
 
 function calcStats(arr) {
   if (!arr.length) return { sum: 0, max: 0, min: 0, avg: 0, med: 0 };
-  const sorted = [...arr].sort((a, b) => a - b);
-  const sum = sorted.reduce((a, b) => a + b, 0);
+  const sorted = arr.slice().sort(function(a, b) { return a - b; });
+  const sum = sorted.reduce(function(a, b) { return a + b; }, 0);
   const mid = Math.floor(sorted.length / 2);
   const med = sorted.length % 2 !== 0 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
-  return { sum, max: sorted[sorted.length - 1], min: sorted[0], avg: Math.round(sum / sorted.length), med };
+  return { sum: sum, max: sorted[sorted.length - 1], min: sorted[0], avg: Math.round(sum / sorted.length), med: med };
 }
 
 function renderLedger() {
+  syncMonthLabels();
   const evs = getMonthEvents(viewYear, viewMonth);
-  const sInv = calcStats(evs.map(e => e.invest));
-  const sRec = calcStats(evs.map(e => e.recover));
-  const sProf = calcStats(evs.map(e => e.profit));
+  const sInv = calcStats(evs.map(function(e) { return e.invest; }));
+  const sRec = calcStats(evs.map(function(e) { return e.recover; }));
+  const sProf = calcStats(evs.map(function(e) { return e.profit; }));
 
   const hero = document.getElementById('ledgerNetHero');
-  hero.textContent = fmtYen(sProf.sum);
+  hero.textContent = fmtYen(sProf.sum, false);
   hero.style.color = amtColor(sProf.sum);
 
-  const wins = evs.filter(e => e.profit > 0).length;
-  const losses = evs.filter(e => e.profit < 0).length;
-  const draws = evs.filter(e => e.profit === 0).length;
+  const wins = evs.filter(function(e) { return e.profit > 0; }).length;
+  const losses = evs.filter(function(e) { return e.profit < 0; }).length;
+  const draws = evs.filter(function(e) { return e.profit === 0; }).length;
   const winRate = evs.length ? ((wins / evs.length) * 100).toFixed(2) : '0.00';
   const recRate = sInv.sum > 0 ? ((sRec.sum / sInv.sum) * 100).toFixed(2) : '0.00';
 
-  document.getElementById('ledgerStatsGrid').innerHTML = `
-    <div>
-      <div class="kv-row"><span class="k">合計</span><span class="v c-inv">¥${sInv.sum.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">最大</span><span class="v c-inv">¥${sInv.max.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">最小</span><span class="v c-inv">¥${sInv.min.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">平均</span><span class="v c-inv">¥${sInv.avg.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">中央値</span><span class="v c-inv">¥${sInv.med.toLocaleString()}</span></div>
-      <div class="divider"></div>
-      <div class="kv-row"><span class="k">勝ち</span><span class="v">${wins}回</span></div>
-      <div class="kv-row"><span class="k">引き分け</span><span class="v">${draws}回</span></div>
-      <div class="divider"></div>
-      <div class="kv-row"><span class="k">勝率</span><span class="v">${winRate}%</span></div>
-      <div class="kv-row"><span class="k">回収率</span><span class="v">${recRate}%</span></div>
-    </div>
-    <div>
-      <div class="kv-row"><span class="k">合計</span><span class="v c-rec">¥${sRec.sum.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">最大</span><span class="v c-rec">¥${sRec.max.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">最小</span><span class="v c-rec">¥${sRec.min.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">平均</span><span class="v c-rec">¥${sRec.avg.toLocaleString()}</span></div>
-      <div class="kv-row"><span class="k">中央値</span><span class="v c-rec">¥${sRec.med.toLocaleString()}</span></div>
-      <div class="divider"></div>
-      <div class="kv-row"><span class="k">負け</span><span class="v">${losses}回</span></div>
-      <div class="kv-row"><span class="k">イベント数</span><span class="v">${evs.length}件</span></div>
-      <div class="divider"></div>
-      <div class="kv-row"><span class="k">収支平均</span><span class
+  document.getElementById('ledgerStatsGrid').innerHTML =
+    '<div>' +
+    '<div class="kv-row"><span>合計</span><span class="v c-inv">¥' + sInv.sum.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>最大</span><span class="v c-inv">¥' + sInv.max.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>最小</span><span class="v c-inv">¥' + sInv.min.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>平均</span><span class="v c-inv">¥' + sInv.avg.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>中央値</span><span class="v c-inv">¥' + sInv.med.toLocaleString() + '</span></div>' +
+    '<div class="divider"></div>' +
+    '<div class="kv-row"><span>勝ち</span><span class="v">' + wins + '回</span></div>' +
+    '<div class="kv-row"><span>引き分け</span><span class="v">' + draws + '回</span></div>' +
+    '<div class="divider"></div>' +
+    '<div class="kv-row"><span>勝率</span><span class="v">' + winRate + '%</span></div>' +
+    '<div class="kv-row"><span>回収率</span><span class="v">' + recRate + '%</span></div>' +
+    '</div><div>' +
+    '<div class="kv-row"><span>合計</span><span class="v c-rec">¥' + sRec.sum.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>最大</span><span class="v c-rec">¥' + sRec.max.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>最小</span><span class="v c-rec">¥' + sRec.min.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>平均</span><span class="v c-rec">¥' + sRec.avg.toLocaleString() + '</span></div>' +
+    '<div class="kv-row"><span>中央値</span><span class="v c-rec">¥' + sRec.med.toLocaleString() + '</span></div>' +
+    '<div class="divider"></div>' +
+    '<div class="kv-row"><span>負け</span><span class="v">' + losses + '回</span></div>' +
+    '<div class="kv-row"><span>イベント数</span><span class="v">' + evs.length + '件</span></div>' +
+    '<div class="divider"></div>' +
+    '<div class="kv-row"><span>収支平均</span><span class="v" style="color:' + amtColor(sProf.avg) + '">' + fmtYen(sProf.avg, false) + '</span></div>' +
+    '<div class="kv-row"><span>収支中央値</span><span class="v" style="color:' + amtColor(sProf.med) + '">' + fmtYen(sProf.med, false) + '</span></div>' +
+    '</div>';
+}
+
+function setChartRange(r, btn) {
+  chartRange = r;
+  document.querySelectorAll('.seg-btn').forEach(function(b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  const titles = { '7d': '過去7日間', '30d': '過去30日間', '12m': '過去12か月間' };
+  document.getElementById('chartRangeTitle').textContent = titles[r];
+  renderChart();
+}
+
+function renderChart() {
+  const filtered = getFilteredEvents();
+  const now = getJstDateObj();
+  const buckets = [];
+  if (chartRange === '12m') {
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const evs = filtered.filter(function(e) { return (e.date || '').indexOf(key) === 0; });
+      buckets.push({
+        label: (d.getMonth() + 1) + '月', showLabel: (d.getMonth() + 1) % 3 === 1,
+        profit: evs.reduce(function(s, e) { return s + e.profit; }, 0),
+        invest: evs.reduce(function(s, e) { return s + e.invest; }, 0),
+        recover: evs.reduce(function(s, e) { return s + e.recover; }, 0)
+      });
+    }
+  } else {
+    const days = chartRange === '7d' ? 7 : 30;
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const evs = filtered.filter(function(e) { return e.date === key; });
+      buckets.push({
+        label: (d.getMonth() + 1) + '/' + d.getDate(), showLabel: days === 7 ? true : (i % 7 === 0),
+        profit: evs.reduce(function(s, e) { return s + e.profit; }, 0),
+        invest: evs.reduce(function(s, e) { return s + e.invest; }, 0),
+        recover: evs.reduce(function(s, e) { return s + e.recover; }, 0)
+      });
+    }
+  }
+
+  const totalProf = buckets.reduce(function(s, b) { return s + b.profit; }, 0);
+  const totalInv = buckets.reduce(function(s, b) { return s + b.invest; }, 0);
+  const totalRec = buckets.reduce(function(s, b) { return s + b.recover; }, 0);
+
+  const netEl = document.getElementById('chartNetVal');
+  netEl.textContent = fmtYen(totalProf, false);
+  netEl.style.color = amtColor(totalProf);
+  document.getElementById('chartTotalInv').textContent = '¥' + totalInv.toLocaleString();
+  document.getElementById('chartTotalRec').textContent = '¥' + totalRec.toLocaleString();
+
+  const maxBar = Math.max.apply(null, [1].concat(buckets.map(function(b) { return Math.abs(b.profit); })));
+  document.getElementById('chartBars').innerHTML = '<div class="zero-line"></div>' + buckets.map(function(b) {
+    const pct = Math.round((Math.abs(b.profit) / maxBar) * 95);
+    return '<div class="bar-col">' +
+      '<div class="bar-pos-wrap">' + (b.profit > 0 ? '<div class="bar-fill-pos" style="height:' + pct + '%"></div>' : '') + '</div>' +
+      '<div class="bar-neg-wrap">' + (b.profit < 0 ? '<div class="bar-fill-neg" style="height:' + pct + '%"></div>' : '') + '</div></div>';
+  }).join('');
+  document.getElementById('chartAxisLabels').innerHTML = buckets.filter(function(b) { return b.showLabel; }).map(function(b) { return '<span>' + b.label + '</span>'; }).join('');
+  const maxCompare = Math.max(1, totalInv, totalRec);
+  document.getElementById('chartInvBar').style.width = Math.round((totalInv / maxCompare) * 100) + '%';
+  document.getElementById('chartRecBar').style.width = Math.round((totalRec / maxCompare) * 100) + '%';
+}
+
+function openChartDetail(type) {
+  const evs = getFilteredEvents();
+  let html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+    '<b style="font-size:16px;">詳細分析レポート</b>' +
+    '<button type="button" class="circle-btn" onclick="closeSheet()">✕</button></div>';
+
+  if (type === 'cumulative') {
+    const sorted = evs.slice().sort(function(a, b) { return a.date.localeCompare(b.date); });
+    let running = 0;
+    const rows = sorted.map(function(e) { running += e.profit; return { date: e.date, profit: e.profit, cum: running }; });
+    html += rows.slice(-30).reverse().map(function(r) {
+      return '<div class="kv-row"><span>' + escHtml(r.date) + ' (' + fmtYen(r.profit, true) + ')</span><span class="v" style="color:' + amtColor(r.cum) + '">累計 ' + fmtYen(r.cum, true) + '</span></div>';
+    }).join('') || '<div style="color:var(--muted);">データがありません</div>';
+  } else if (type === 'tag_rank') {
+    const byHall = {};
+    evs.forEach(function(e) {
+      if (!byHall[e.hallName]) byHall[e.hallName] = { profit: 0, count: 0, inv: 0, rec: 0 };
+      byHall[e.hallName].profit += e.profit; byHall[e.hallName].count += 1;
+      byHall[e.hallName].inv += e.invest; byHall[e.hallName].rec += e.recover;
+    });
+    const ranked = Object.entries(byHall).sort(function(a, b) { return b[1].profit - a[1].profit; });
+    html += ranked.map(function(pair, idx) {
+      const st = pair[1];
+      const rate = st.inv > 0 ? ((st.rec / st.inv) * 100).toFixed(1) + '%' : '---';
+      return '<div class="kv-row" style="border-bottom:1px solid var(--border);padding:8px 0;">' +
+        '<div><b>' + (idx + 1) + '. ' + escHtml(pair[0]) + '</b><div style="font-size:11px;color:var(--muted);">' + st.count + '戦 / 回収率 ' + rate + '</div></div>' +
+        '<span class="v" style="color:' + amtColor(st.profit) + '">' + fmtYen(st.profit, true) + '</span></div>';
+    }).join('') || '<div style="color:var(--muted);">データがありません</div>';
+  } else {
+    const byMonth = {};
+    evs.forEach(function(e) {
+      const m = (e.date || '').slice(0, 7);
+      if (!byMonth[m]) byMonth[m] = { profit: 0, count: 0, wins: 0 };
+      byMonth[m].profit += e.profit; byMonth[m].count += 1;
+      if (e.profit > 0) byMonth[m].wins += 1;
+    });
+    html += Object.entries(byMonth).sort(function(a, b) { return b[0].localeCompare(a[0]); }).map(function(pair) {
+      const st = pair[1];
+      return '<div class="kv-row" style="border-bottom:1px solid var(--border);padding:8px 0;">' +
+        '<span><b>' + escHtml(pair[0]) + '</b> (' + st.count + '戦 ' + st.wins + '勝)</span>' +
+        '<span class="v" style="color:' + amtColor(st.profit) + '">' + fmtYen(st.profit, true) + '</span></div>';
+    }).join('') || '<div style="color:var(--muted);">データがありません</div>';
+  }
+  document.getElementById('sheetContent').innerHTML = html;
+  document.getElementById('sheetBackdrop').classList.add('open');
+}
+
+function ensureSelectOption(selectEl, value, label) {
+  if (!value) return;
+  const exists = Array.from(selectEl.options).some(function(o) { return o.value === value; });
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = value; opt.textContent = label || value;
+    selectEl.appendChild(opt);
+  }
+}
+
+function openEventModal(id) {
+  editingId = (id !== null && id !== undefined && id !== 'undefined') ? String(id) : null;
+  const delWrap = document.getElementById('deleteEventWrap');
+  const hallSel = document.getElementById('modalHall');
+  const machSel = document.getElementById('modalMachine');
+
+  if (editingId) {
+    const ev = allEvents.find(function(x) { return String(x.id) === editingId; });
+    if (!ev) return alert('対象データが見つかりません。左上の☁️ボタンで再同期してください。');
+    document.getElementById('modalTitle').textContent = 'イベント編集';
+    modalInvStr = String(Math.max(0, Math.round(Number(ev.invest) || 0)));
+    modalRecStr = String(Math.max(0, Math.round(Number(ev.recover) || 0)));
+    document.getElementById('modalDate').value = safeDateStr(ev.date);
+    ensureSelectOption(hallSel, ev.hallId || 'other', ev.hallName);
+    hallSel.value = ev.hallId || 'other';
+    ensureSelectOption(machSel, ev.machineCode || 'my5', ev.machineName);
+    machSel.value = ev.machineCode || 'my5';
+    document.getElementById('modalUnitNo').value = ev.unitNo ? ev.unitNo : '';
+    document.getElementById('modalMemo').value = ev.memo || '';
+    delWrap.innerHTML = '<button type="button" onclick="deleteEvent(\'' + escHtml(ev.id) + '\')" style="background:none;border:none;color:var(--invest);font-size:13px;font-weight:700;cursor:pointer;">🗑️ このイベントを削除</button>';
+  } else {
+    document.getElementById('modalTitle').textContent = '新規イベント';
+    modalInvStr = '0'; modalRecStr = '0';
+    document.getElementById('modalDate').value = selectedDateStr;
+    document.getElementById('modalUnitNo').value = '';
+    document.getElementById('modalMemo').value = '';
+    delWrap.innerHTML = '';
+  }
+  setActiveAmtField('invest');
+  updateModalAmounts();
+  document.getElementById('eventModal').classList.add('open');
+}
+function closeEventModal() { document.getElementById('eventModal').classList.remove('open'); }
+
+function setActiveAmtField(field) {
+  activeAmtField = field;
+  document.getElementById('tabInputInv').classList.toggle('active', field === 'invest');
+  document.getElementById('tabInputRec').classList.toggle('active', field === 'recover');
+}
+function pressKey(k) {
+  let cur = activeAmtField === 'invest' ? modalInvStr : modalRecStr;
+  if (k === 'back') cur = cur.length > 1 ? cur.slice(0, -1) : '0';
+  else {
+    cur = cur === '0' ? String(Number(k)) : cur + k;
+    if (cur.length > 8) cur = cur.slice(0, 8);
+  }
+  if (activeAmtField === 'invest') modalInvStr = cur; else modalRecStr = cur;
+  updateModalAmounts();
+}
+function updateModalAmounts() {
+  const inv = parseInt(modalInvStr, 10) || 0;
+  const rec = parseInt(modalRecStr, 10) || 0;
+  const diff = rec - inv;
+  document.getElementById('dispModalInv').textContent = '¥' + inv.toLocaleString();
+  document.getElementById('dispModalRec').textContent = '¥' + rec.toLocaleString();
+  const hero = document.getElementById('modalHeroDiff');
+  hero.textContent = fmtYen(diff, false);
+  hero.style.color = amtColor(diff);
+}
+
+async function saveEventModal() {
+  if (isSubmittingModal) return;
+  const inv = parseInt(modalInvStr, 10) || 0;
+  const rec = parseInt(modalRecStr, 10) || 0;
+  const profit = rec - inv;
+  const date = safeDateStr(document.getElementById('modalDate').value || selectedDateStr);
+  const hallId = document.getElementById('modalHall').value || 'other';
+  const machineCode = document.getElementById('modalMachine').value || 'my5';
+  const unitNo = parseInt(document.getElementById('modalUnitNo').value, 10) || 0;
+  const memo = document.getElementById('modalMemo').value.trim();
+  const rate = getHallRate(hallId);
+  const recCoins = Math.round((rec / 100) * rate);
+
+  isSubmittingModal = true;
+  try {
+    const client = getOrCreateSbClient(getSbUrl(), getSbKey());
+    if (client) {
+      const isLocalTemp = editingId && String(editingId).indexOf('loc_') === 0;
+      if (editingId && !isLocalTemp) {
+        const targetEv = allEvents.find(function(x) { return String(x.id) === editingId; });
+        const dbId = targetEv ? targetEv.id : editingId;
+        const res = await client.from('play_logs').update({
+          play_date: date, hall_id: hallId, unit_no: unitNo, machine_code: machineCode,
+          invest_yen: inv, recover_coins: recCoins, profit_yen: profit, memo: memo
+        }).eq('id', dbId).select('id');
+        if (res.error) return alert('更新エラー: ' + res.error.message + '\n※Supabase側でUPDATE許可ポリシーを実行してください。');
+        if (!res.data || res.data.length === 0) return alert('DB側で更新がブロックされました（0件更新）。UPDATE許可ポリシーを確認してください。');
+      } else {
+        const res = await client.from('play_logs').insert({
+          group_code: getGroupCode(), user_id: deviceUserId, play_date: date,
+          hall_id: hallId, unit_no: unitNo, machine_code: machineCode,
+          my_games: 0, big_count: 0, reg_count: 0, grape_count: 0, cherry_count: 0,
+          invest_yen: inv, recover_coins: recCoins, profit_yen: profit,
+          est_setting: 0, high_prob: 0, memo: memo || '収支アプリ入力'
+        });
+        if (res.error) return alert('保存エラー: ' + res.error.message);
+        if (isLocalTemp) {
+          allEvents = allEvents.filter(function(e) { return String(e.id) !== editingId; });
+          try { localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); } catch (e) {}
+        }
+      }
+      closeEventModal();
+      selectedDateStr = date;
+      const dp = date.split('-').map(Number);
+      viewYear = dp[0]; viewMonth = dp[1];
+      await syncFromSupabase(false);
+    } else {
+      const hObj = GUNMA_HALLS.find(function(x) { return x.id === hallId; });
+      const localItem = {
+        id: editingId || ('loc_' + Date.now()), date: date, hallId: hallId, hallName: hObj ? hObj.name : hallId,
+        machineCode: machineCode, machineName: MACHINES[machineCode] || machineCode,
+        unitNo: unitNo, invest: inv, recover: rec, profit: profit, memo: memo
+      };
+      if (editingId) allEvents = allEvents.map(function(e) { return String(e.id) === editingId ? localItem : e; });
+      else allEvents.push(localItem);
+      try { localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); } catch (e) {}
+      closeEventModal();
+      selectedDateStr = date;
+      renderActivePage();
+    }
+  } finally {
+    isSubmittingModal = false;
+  }
+}
+
+async function deleteEvent(id) {
+  if (!confirm('このイベントを削除しますか？')) return;
+  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
+  if (client && String(id).indexOf('loc_') !== 0) {
+    const targetEv = allEvents.find(function(x) { return String(x.id) === String(id); });
+    const dbId = targetEv ? targetEv.id : id;
+    const res = await client.from('play_logs').delete().eq('id', dbId).select('id');
+    if (res.error) return alert('削除エラー: ' + res.error.message + '\n※Supabase側でDELETE許可ポリシーを実行してください。');
+    if (!res.data || res.data.length === 0) return alert('DB側で削除がブロックされました（0件削除）。DELETE許可ポリシーを確認してください。');
+    closeEventModal();
+    await syncFromSupabase(false);
+  } else {
+    allEvents = allEvents.filter(function(e) { return String(e.id) !== String(id); });
+    try { localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); } catch (e) {}
+    closeEventModal();
+    renderActivePage();
+  }
+}
+
+function openTagFilter() {
+  const hallOpts = GUNMA_HALLS.map(function(h) {
+    return '<div class="detail-menu-item" onclick="setFilterTag(\'' + h.id + '\')"><span>🏯 ' + escHtml(h.name) + '</span><span>' + (filterTag === h.id ? '✓' : '') + '</span></div>';
+  }).join('');
+  const machOpts = Object.entries(MACHINES).map(function(pair) {
+    return '<div class="detail-menu-item" onclick="setFilterTag(\'' + pair[0] + '\')"><span>🤡 ' + escHtml(pair[1]) + '</span><span>' + (filterTag === pair[0] ? '✓' : '') + '</span></div>';
+  }).join('');
+  document.getElementById('sheetContent').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+    '<b style="font-size:16px;">タグ絞り込み（店舗・機種）</b><button type="button" class="circle-btn" onclick="closeSheet()">✕</button></div>' +
+    '<div class="detail-menu-item" onclick="setFilterTag(\'ALL\')"><b>すべて表示（フィルタ解除）</b><span>' + (filterTag === 'ALL' ? '✓' : '') + '</span></div>' +
+    hallOpts + '<div class="divider"></div>' + machOpts;
+  document.getElementById('sheetBackdrop').classList.add('open');
+}
+function setFilterTag(tag) { filterTag = tag; closeSheet(); renderActivePage(); }
+
+function openMedianHelp() {
+  document.getElementById('sheetContent').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="font-size:16px;">中央値と平均の違い</b><button type="button" class="circle-btn" onclick="closeSheet()">✕</button></div>' +
+    '<p style="font-size:13px;color:var(--muted);line-height:1.6;"><b>平均値</b>は「合計金額 ÷ 稼働件数」です。極端な大勝ちや大負けがあると引っ張られます。<br><br><b>中央値</b>は金額順に並べた真ん中の値で、普段のリアルな実力値を把握するのに役立ちます。</p>';
+  document.getElementById('sheetBackdrop').classList.add('open');
+}
+function closeSheet() { document.getElementById('sheetBackdrop').classList.remove('open'); }
+
+function applyColors() {
+  document.documentElement.style.setProperty('--invest', document.getElementById('setInvColor').value);
+  document.documentElement.style.setProperty('--recover', document.getElementById('setRecColor').value);
+  renderActivePage();
+}
+function exportBackupJson() {
+  const blob = new Blob([JSON.stringify(allEvents, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gunma_juggler_ledger_' + getJstDateStr() + '.json';
+  a.click();
+}
+function triggerImportJson() {
+  document.getElementById('importJsonFile').value = '';
+  document.getElementById('importJsonFile').click();
+}
+async function handleImportJson(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  try {
+    const arr = JSON.parse(await file.text());
+    if (!Array.isArray(arr) || arr.length === 0) return alert('有効なバックアップ配列が見つかりません。');
+    allEvents = arr.map(function(item, idx) {
+      return {
+        id: item.id || ('loc_imp_' + Date.now() + '_' + idx),
+        date: safeDateStr(item.date || item.play_date),
+        hallId: item.hallId || item.hall_id || 'other',
+        hallName: item.hallName || '復元データ',
+        machineCode: item.machineCode || item.machine_code || 'my5',
+        machineName: item.machineName || MACHINES[item.machineCode || 'my5'] || '',
+        unitNo: Number(item.unitNo || item.unit_no) || 0,
+        invest: Number(item.invest != null ? item.invest : item.invest_yen) || 0,
+        recover: Number(item.recover != null ? item.recover : 0),
+        profit: Number(item.profit != null ? item.profit : item.profit_yen) || 0,
+        memo: item.memo || ''
+      };
+    });
+    try { localStorage.setItem('jug_ledger_cache', JSON.stringify(allEvents)); } catch (e) {}
+    renderActivePage();
+    alert(allEvents.length + '件のバックアップデータを読み込みました。');
+  } catch (e) {
+    alert('JSONの読み込みに失敗しました: ' + e.message);
+  }
+}
+
+function switchPage(page, btn) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.dock-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('page-' + page).classList.add('active');
+  if (btn) btn.classList.add('active');
+  renderActivePage();
+}
+function renderActivePage() {
+  if (currentPage === 'calendar') renderCalendar();
+  else if (currentPage === 'list') renderList();
+  else if (currentPage === 'ledger') renderLedger();
+  else if (currentPage === 'chart') renderChart();
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  initConfig();
+  renderActivePage();
+  syncFromSupabase(false);
+});
+</script>
+</body>
+</html>
