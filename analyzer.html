@@ -2,139 +2,234 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>JUGGLER ANALYZER v9.5 | ヒートマップ台予想＆データ管理</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>JUGGLER ANALYZER v9.8 | ヒートマップ台予想＆データ管理</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --bg: #0b0d13; --card: #151923; --card-sub: #1e2331; --border: #2c344a;
-    --text: #f1f5f9; --muted: #94a3b8; --accent: #f59e0b; --red: #ef4444;
-    --green: #10b981; --blue: #3b82f6;
+    --bg:#0b0d13; --card:#151923; --card-sub:#1e2331; --border:#2c344a;
+    --text:#f1f5f9; --muted:#94a3b8; --accent:#f59e0b; --red:#ef4444;
+    --green:#10b981; --blue:#3b82f6; --line:#06c755;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; padding: 0 0 78px 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
-    font-size: 13.5px; line-height: 1.45;
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    font-size:13.5px; line-height:1.45; -webkit-text-size-adjust:100%;
   }
-  button, input, select, textarea { font-family: inherit; color: inherit; }
+  body { padding-bottom:calc(80px + env(safe-area-inset-bottom)); overflow-x:hidden; }
+  button, input, select, textarea { font-family:inherit; color:inherit; }
+  button { touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
   header {
-    position: sticky; top: 0; z-index: 45; background: rgba(11,13,19,0.96);
-    border-bottom: 1px solid var(--border); padding: 9px 10px;
-    display: flex; justify-content: space-between; align-items: center; gap: 5px;
+    position:sticky; top:0; z-index:45; background:rgba(11,13,19,0.96);
+    border-bottom:1px solid var(--border); padding:8px 10px;
+    display:flex; justify-content:space-between; align-items:center; gap:5px;
   }
-  .brand { font-weight: 800; font-size: 13.5px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .badge-db { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--card-sub); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
-  .badge-db.ok { border-color: var(--green); color: #6ee7b7; }
-  .badge-db.err { border-color: var(--red); color: #fca5a5; }
-  .badge-admin { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(239,68,68,0.2); border: 1px solid var(--red); color: #fca5a5; font-weight: 700; display: none; white-space: nowrap; }
+  .brand { font-weight:800; font-size:13.5px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
+  .badge-db { font-size:10px; padding:2px 7px; border-radius:999px; background:var(--card-sub); border:1px solid var(--border); color:var(--muted); white-space:nowrap; }
+  .badge-db.ok { border-color:var(--green); color:#6ee7b7; }
+  .badge-db.err { border-color:var(--red); color:#fca5a5; }
+  .badge-admin { font-size:10px; padding:2px 7px; border-radius:999px; background:rgba(239,68,68,0.2); border:1px solid var(--red); color:#fca5a5; font-weight:700; display:none; white-space:nowrap; }
+  .badge-acc {
+    font-size:10.5px; padding:3px 8px; border-radius:999px; font-weight:700; cursor:pointer;
+    background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.45); color:#93c5fd;
+    white-space:nowrap; max-width:110px; overflow:hidden; text-overflow:ellipsis;
+  }
 
-  .container { max-width: 1020px; margin: 0 auto; padding: 10px; }
-  .tab-page { display: none; }
-  .tab-page.active { display: block; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 11px; margin-bottom: 10px; }
-  .card-title { font-size: 12.5px; font-weight: 800; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .container { max-width:1020px; margin:0 auto; padding:10px; }
+  .tab-page { display:none; }
+  .tab-page.active { display:block; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:13px; padding:11px; margin-bottom:10px; }
+  .card-title { font-size:12.5px; font-weight:800; color:var(--muted); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }
 
-  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
-  input, select, textarea { width: 100%; background: var(--card-sub); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; font-size: 13.5px; outline: none; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  label { display:block; font-size:11px; color:var(--muted); margin-bottom:3px; }
+  /* iOS LINE内ブラウザでの入力ズーム防止のため16px確保 */
+  input, select, textarea {
+    width:100%; background:var(--card-sub); color:var(--text);
+    border:1px solid var(--border); border-radius:8px; padding:7px 9px;
+    font-size:16px; outline:none; appearance:none; -webkit-appearance:none;
+  }
+  select {
+    background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position:calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size:5px 5px, 5px 5px; background-repeat:no-repeat; padding-right:24px;
+  }
+  input:focus, select:focus, textarea:focus { border-color:var(--blue); }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px; }
 
-  .btn { width: 100%; padding: 10px 12px; border-radius: 9px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; text-decoration: none; }
-  .btn-primary { background: var(--blue); color: #fff; }
-  .btn-amber { background: var(--accent); color: #111827; }
-  .btn-green { background: var(--green); color: #042016; }
-  .btn-danger { background: var(--red); color: #fff; }
-  .btn-sub { background: var(--card-sub); color: var(--text); border: 1px solid var(--border); text-decoration: none; }
-  .btn-xs { width: auto; padding: 4px 8px; font-size: 11px; border-radius: 7px; display: inline-flex; align-items: center; cursor: pointer; }
+  .btn { width:100%; padding:10px 12px; border-radius:9px; border:none; font-weight:700; font-size:13px; cursor:pointer; text-align:center; text-decoration:none; }
+  .btn:active { transform:scale(0.98); }
+  .btn-primary { background:var(--blue); color:#fff; }
+  .btn-amber { background:var(--accent); color:#111827; }
+  .btn-green { background:var(--green); color:#042016; }
+  .btn-line { background:var(--line); color:#fff; }
+  .btn-danger { background:var(--red); color:#fff; }
+  .btn-sub { background:var(--card-sub); color:var(--text); border:1px solid var(--border); text-decoration:none; }
+  .btn-xs { width:auto; padding:4px 8px; font-size:11px; border-radius:7px; display:inline-flex; align-items:center; cursor:pointer; white-space:nowrap; }
 
-  .pill-bar { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 3px; }
-  .pill-bar::-webkit-scrollbar { display: none; }
-  .chip-btn { flex: 0 0 auto; background: var(--card-sub); border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-  .chip-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .chip-btn.amber.active { background: var(--accent); border-color: var(--accent); color: #111; }
-  .chip-btn.green.active { background: rgba(16,185,129,0.22); border-color: var(--green); color: #6ee7b7; }
+  .pill-bar { display:flex; gap:5px; overflow-x:auto; padding-bottom:3px; -webkit-overflow-scrolling:touch; }
+  .pill-bar::-webkit-scrollbar { display:none; }
+  .chip-btn { flex:0 0 auto; background:var(--card-sub); border:1px solid var(--border); color:var(--muted); border-radius:999px; padding:5px 10px; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .chip-btn.active { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .chip-btn.amber.active { background:var(--accent); border-color:var(--accent); color:#111; }
+  .chip-btn.green.active { background:rgba(16,185,129,0.22); border-color:var(--green); color:#6ee7b7; }
 
-  .pill { display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700; background: var(--card-sub); border: 1px solid var(--border); }
-  .pill.kado { background: rgba(245,158,11,0.18); color: #fcd34d; border-color: rgba(245,158,11,0.45); }
-  .pill.slide { background: rgba(6,182,212,0.18); color: #67e8f9; border-color: rgba(6,182,212,0.45); }
-  .pill.kesson { background: rgba(168,85,247,0.2); color: #d8b4fe; border-color: rgba(168,85,247,0.45); }
-  .pill.modoshi { background: rgba(239,68,68,0.2); color: #fca5a5; border-color: rgba(239,68,68,0.45); }
-  .pill.sue { background: rgba(16,185,129,0.18); color: #6ee7b7; border-color: rgba(16,185,129,0.45); }
-  .pill.katamari { background: rgba(250,204,21,0.2); color: #fef08a; border-color: rgba(250,204,21,0.5); }
+  .pill { display:inline-block; padding:1px 6px; border-radius:5px; font-size:10.5px; font-weight:700; background:var(--card-sub); border:1px solid var(--border); }
+  .pill.kado { background:rgba(245,158,11,0.18); color:#fcd34d; border-color:rgba(245,158,11,0.45); }
+  .pill.slide { background:rgba(6,182,212,0.18); color:#67e8f9; border-color:rgba(6,182,212,0.45); }
+  .pill.kesson { background:rgba(168,85,247,0.2); color:#d8b4fe; border-color:rgba(168,85,247,0.45); }
+  .pill.modoshi { background:rgba(239,68,68,0.2); color:#fca5a5; border-color:rgba(239,68,68,0.45); }
+  .pill.sue { background:rgba(16,185,129,0.18); color:#6ee7b7; border-color:rgba(16,185,129,0.45); }
+  .pill.katamari { background:rgba(250,204,21,0.2); color:#fef08a; border-color:rgba(250,204,21,0.5); }
 
-  .hm-wrap { position: relative; max-height: 66vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: #0e1118; }
-  table.hm-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 11px; }
-  .hm-table th, .hm-table td { border-right: 1px solid rgba(44,52,74,0.75); border-bottom: 1px solid rgba(44,52,74,0.75); padding: 4px 5px; text-align: center; vertical-align: middle; }
-  .hm-table thead th { position: sticky; top: 0; z-index: 12; background: #171c28; color: var(--text); font-weight: 800; min-width: 68px; }
-  .hm-table th.sticky-col, .hm-table td.sticky-col { position: sticky; left: 0; z-index: 10; background: #141824; text-align: left; min-width: 92px; max-width: 108px; border-right: 2px solid #3b4562; }
-  .hm-table thead th.sticky-col { z-index: 15; background: #1a2030; }
-  .hm-row-island-gap td { border-top: 3px solid #f59e0b !important; }
-  .hm-row-machine-gap td { border-top: 2px solid #60a5fa !important; }
+  .hm-wrap { position:relative; max-height:66vh; overflow:auto; border:1px solid var(--border); border-radius:10px; background:#0e1118; -webkit-overflow-scrolling:touch; }
+  table.hm-table { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-size:11px; }
+  .hm-table th, .hm-table td { border-right:1px solid rgba(44,52,74,0.75); border-bottom:1px solid rgba(44,52,74,0.75); padding:4px 5px; text-align:center; vertical-align:middle; }
+  .hm-table thead th { position:sticky; top:0; z-index:12; background:#171c28; color:var(--text); font-weight:800; min-width:68px; }
+  .hm-table th.sticky-col, .hm-table td.sticky-col { position:sticky; left:0; z-index:10; background:#141824; text-align:left; min-width:92px; max-width:108px; border-right:2px solid #3b4562; }
+  .hm-table thead th.sticky-col { z-index:15; background:#1a2030; }
+  .hm-row-island-gap td { border-top:3px solid #f59e0b !important; }
+  .hm-row-machine-gap td { border-top:2px solid #60a5fa !important; }
 
-  .hm-cell { cursor: pointer; min-width: 68px; position: relative; }
-  .hm-main { font-weight: 800; font-size: 11.5px; line-height: 1.2; white-space: nowrap; }
-  .hm-sub { font-size: 9.5px; opacity: 0.85; line-height: 1.2; white-space: nowrap; margin-top: 1px; }
-  .hm-lv6 { background: rgba(239,68,68,0.42); color: #fff; }
-  .hm-lv5 { background: rgba(249,115,22,0.34); color: #ffedd5; }
-  .hm-lv4 { background: rgba(234,179,8,0.24); color: #fef9c3; }
-  .hm-lv3 { background: rgba(51,65,85,0.32); color: #cbd5e1; }
-  .hm-lv2 { background: rgba(30,58,138,0.28); color: #93c5fd; }
-  .hm-lv1 { background: rgba(15,23,42,0.55); color: #64748b; }
-  .hm-empty { background: transparent; color: #475569; }
-  .hm-lowg { opacity: 0.48; }
-  .hm-dimmed { opacity: 0.25; }
+  .hm-cell { cursor:pointer; min-width:68px; position:relative; }
+  .hm-main { font-weight:800; font-size:11.5px; line-height:1.2; white-space:nowrap; }
+  .hm-sub { font-size:9.5px; opacity:0.85; line-height:1.2; white-space:nowrap; margin-top:1px; }
+  .hm-lv6 { background:rgba(239,68,68,0.42); color:#fff; }
+  .hm-lv5 { background:rgba(249,115,22,0.34); color:#ffedd5; }
+  .hm-lv4 { background:rgba(234,179,8,0.24); color:#fef9c3; }
+  .hm-lv3 { background:rgba(51,65,85,0.32); color:#cbd5e1; }
+  .hm-lv2 { background:rgba(30,58,138,0.28); color:#93c5fd; }
+  .hm-lv1 { background:rgba(15,23,42,0.55); color:#64748b; }
+  .hm-empty { background:transparent; color:#475569; }
+  .hm-lowg { opacity:0.48; }
+  .hm-dimmed { opacity:0.25; }
 
-  .hm-cluster-top { box-shadow: inset 0 2px 0 0 #facc15, inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
-  .hm-cluster-mid { box-shadow: inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
-  .hm-cluster-bot { box-shadow: inset 0 -2px 0 0 #facc15, inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
-  .hm-cluster-tag { position: absolute; top: 1px; right: 2px; font-size: 8.5px; font-weight: 900; color: #fde047; background: rgba(0,0,0,0.55); padding: 0 3px; border-radius: 3px; }
+  .hm-cluster-top { box-shadow:inset 0 2px 0 0 #facc15, inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
+  .hm-cluster-mid { box-shadow:inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
+  .hm-cluster-bot { box-shadow:inset 0 -2px 0 0 #facc15, inset 2px 0 0 0 #facc15, inset -2px 0 0 0 #facc15; }
+  .hm-cluster-tag { position:absolute; top:1px; right:2px; font-size:8.5px; font-weight:900; color:#fde047; background:rgba(0,0,0,0.55); padding:0 3px; border-radius:3px; }
 
-  .ev-mark { display: inline-block; font-size: 9.5px; padding: 0 4px; border-radius: 4px; margin-left: 2px; }
-  .ev-hot { background: rgba(239,68,68,0.28); color: #fca5a5; }
-  .ev-sat { background: rgba(59,130,246,0.28); color: #93c5fd; }
-  .ev-sun { background: rgba(245,158,11,0.25); color: #fcd34d; }
+  .ev-mark { display:inline-block; font-size:9.5px; padding:0 4px; border-radius:4px; margin-left:2px; }
+  .ev-hot { background:rgba(239,68,68,0.28); color:#fca5a5; }
+  .ev-sat { background:rgba(59,130,246,0.28); color:#93c5fd; }
+  .ev-sun { background:rgba(245,158,11,0.25); color:#fcd34d; }
 
-  .target-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
-  @media (min-width: 640px) { .target-grid { grid-template-columns: 1fr 1fr; } }
-  .target-card { background: var(--card-sub); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 9px 10px; cursor: pointer; }
-  .target-card.rank-top { border-left-color: var(--red); background: linear-gradient(135deg, rgba(239,68,68,0.1), var(--card-sub)); }
+  .target-grid { display:grid; grid-template-columns:1fr; gap:7px; }
+  @media (min-width:640px) { .target-grid { grid-template-columns:1fr 1fr; } }
+  .target-card { background:var(--card-sub); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:10px; padding:9px 10px; cursor:pointer; }
+  .target-card.rank-top { border-left-color:var(--red); background:linear-gradient(135deg, rgba(239,68,68,0.1), var(--card-sub)); }
 
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 70; display: none; align-items: flex-end; justify-content: center; }
-  .modal-bg.open { display: flex; }
-  .modal-sheet { background: var(--card); border-top: 1px solid var(--border); border-radius: 16px 16px 0 0; width: 100%; max-width: 680px; max-height: 86vh; overflow-y: auto; padding: 14px; }
+  .acc-id-card {
+    background:linear-gradient(135deg, rgba(59,130,246,0.14), rgba(16,185,129,0.09));
+    border:1px solid rgba(59,130,246,0.45); border-radius:11px; padding:10px 11px;
+  }
+
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:70; display:none; align-items:flex-end; justify-content:center; }
+  .modal-bg.open { display:flex; }
+  .modal-sheet {
+    background:var(--card); border-top:1px solid var(--border); border-radius:16px 16px 0 0;
+    width:100%; max-width:680px; max-height:86vh; overflow-y:auto;
+    padding:14px 14px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* アカウント未発行時の全画面ロックゲート */
+  .lock-gate {
+    position:fixed; inset:0; z-index:80; background:var(--bg);
+    display:none; flex-direction:column; overflow-y:auto;
+    padding:0 0 calc(24px + env(safe-area-inset-bottom));
+  }
+  .lock-gate.open { display:flex; }
+
+  /* LINE対応カスタムモーダル（alert/confirm/prompt完全代替） */
+  .cmodal-bg {
+    position:fixed; inset:0; z-index:100; background:rgba(0,0,0,0.8);
+    display:none; align-items:center; justify-content:center; padding:14px;
+  }
+  .cmodal-bg.open { display:flex; }
+  .cmodal-box {
+    width:100%; max-width:440px; max-height:86vh; overflow-y:auto;
+    background:var(--card); border:1px solid var(--border); border-radius:15px;
+    padding:15px; box-shadow:0 16px 40px rgba(0,0,0,0.8);
+  }
 
   nav.bottom-nav {
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; background: rgba(15,18,26,0.96);
-    border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(2, 1fr);
-    padding: 5px 0 max(5px, env(safe-area-inset-bottom));
+    position:fixed; bottom:0; left:0; right:0; z-index:50;
+    background:rgba(15,18,26,0.97); border-top:1px solid var(--border);
+    display:grid; grid-template-columns:repeat(2,1fr);
+    padding:5px 0 calc(5px + env(safe-area-inset-bottom));
   }
-  nav.bottom-nav.admin-mode { grid-template-columns: repeat(3, 1fr); }
-  .nav-item { background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 3px 0; }
-  .nav-item.active { color: var(--accent); }
-  .nav-item.admin-tab { display: none; color: #fca5a5; }
-  nav.bottom-nav.admin-mode .nav-item.admin-tab { display: flex; }
-  .toast { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid var(--accent); color: #fff; padding: 7px 15px; border-radius: 999px; font-size: 12px; font-weight: 700; z-index: 99; display: none; box-shadow: 0 8px 20px rgba(0,0,0,0.55); white-space: nowrap; }
+  nav.bottom-nav.admin-mode { grid-template-columns:repeat(3,1fr); }
+  .nav-item { background:none; border:none; color:var(--muted); font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; padding:3px 0; }
+  .nav-item.active { color:var(--accent); }
+  .nav-item.admin-tab { display:none; color:#fca5a5; }
+  nav.bottom-nav.admin-mode .nav-item.admin-tab { display:flex; }
+
+  .toast {
+    position:fixed; top:54px; left:50%; transform:translateX(-50%);
+    background:#1e293b; border:1px solid var(--accent); color:#fff;
+    padding:7px 15px; border-radius:999px; font-size:12px; font-weight:700;
+    z-index:120; display:none; box-shadow:0 8px 20px rgba(0,0,0,0.55);
+    white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis;
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="brand">📊 ANALYZER <span style="font-size:11px;color:var(--accent);">v9.5</span></div>
-  <div style="display:flex;align-items:center;gap:5px;">
-    <button type="button" class="btn-sub btn-xs" onclick="goApp('tracker.html')">🎰 実戦</button>
-    <button type="button" class="btn-sub btn-xs" onclick="goApp('ledger.html')">🧾 収支</button>
-    <span id="adminModeBadge" class="badge-admin">🛡️ 管理</span>
-    <span id="dbStatusBadge" class="badge-db">確認中</span>
-  </div>
-</header>
 <div id="toast" class="toast"></div>
 
+<!-- ==================== 未発行時の閲覧ロック画面 ==================== -->
+<div id="accountLockGate" class="lock-gate">
+  <header>
+    <div class="brand">📊 ANALYZER <span style="font-size:11px;color:var(--accent);">v9.8</span></div>
+    <div><button type="button" class="btn-sub btn-xs" onclick="goApp('tracker.html')">🎰 実戦へ戻る</button></div>
+  </header>
+  <div class="container" style="max-width:520px;padding-top:18px;">
+    <div class="card" style="border-color:rgba(245,158,11,0.45);">
+      <div style="text-align:center;font-size:32px;margin-bottom:6px;">🔒</div>
+      <div style="text-align:center;font-size:16.5px;font-weight:900;margin-bottom:8px;">台予想アプリの閲覧には個人アカウントが必要です</div>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:14px;">
+        店舗別ヒートマップ・並び塊検出・次回狙い台抽出を閲覧するには、個人アカウントを発行してください（無料・3秒）。<br>
+        ※自動で4桁の識別タグ（例: <b>#4821</b>）が付くため、<b>仲間と同じ名前でも登録可能</b>です。
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>表示名（ニックネーム）</label>
+        <input type="text" id="gateAccNameInput" placeholder="例: たかし" maxlength="18">
+      </div>
+      <button type="button" class="btn btn-amber" style="margin-bottom:12px;" onclick="issueAccountFromGate()">
+        ✨ アカウントを発行して台予想を解放
+      </button>
+      <div style="border-top:1px solid var(--border);padding-top:11px;">
+        <button type="button" class="btn btn-sub" style="margin-bottom:8px;font-size:12px;" onclick="openRestoreAccountModal()">
+          🔑 引き継ぎコードで既存アカウントを復元
+        </button>
+        <button type="button" class="btn btn-sub" style="font-size:12px;color:var(--muted);" onclick="goApp('tracker.html')">
+          🎰 未登録（ゲスト）のまま実戦トラッカーへ戻る
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== メインヘッダー ==================== -->
+<header>
+  <div class="brand">📊 ANALYZER <span style="font-size:11px;color:var(--accent);">v9.8</span></div>
+  <div style="display:flex;align-items:center;gap:4px;">
+    <button type="button" class="btn-sub btn-xs" onclick="goApp('tracker.html')">🎰 実戦</button>
+    <button type="button" class="btn-sub btn-xs" onclick="goApp('ledger.html')">🧾 収支</button>
+    <span id="headerAccBadge" class="badge-acc" onclick="switchTab('settings', document.querySelector('.nav-item[data-tab=settings]'))">👤 ---</span>
+    <span id="adminModeBadge" class="badge-admin">🛡️ 管理</span>
+    <span id="dbStatusBadge" class="badge-db">待機中</span>
+  </div>
+</header>
+
 <div class="container">
+  <!-- ==================== TAB 1: ヒートマップ＆狙い台予想 ==================== -->
   <section id="tab-analyze" class="tab-page active">
     <div class="card">
       <div class="card-title">
-        <span>🏯 店舗・機種・期間フィルタ（データ登録店を自動検出）</span>
+        <span>🏯 店舗・機種・期間フィルタ（登録データ自動検出）</span>
         <button type="button" class="btn-sub btn-xs" onclick="reloadHallData(true)">🔄 最新データ取得</button>
       </div>
       <div id="availableHallsBar" class="pill-bar" style="margin-bottom:8px;display:none;"></div>
@@ -165,6 +260,7 @@
           </select>
         </div>
       </div>
+
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
         <div class="pill-bar" id="hmModeBar">
           <button type="button" class="chip-btn active" onclick="setHmMode('rb_comb', this)">RB＋合算</button>
@@ -182,7 +278,7 @@
         <span style="font-size:10.5px;color:var(--muted);">金枠＝並び塊 / タップでカルテ＆実戦転送</span>
       </div>
       <div id="hmContainer" class="hm-wrap">
-        <div style="padding:24px;text-align:center;color:var(--muted);">データを読み込んでいます...</div>
+        <div style="padding:24px;text-align:center;color:var(--muted);">データを待機しています...</div>
       </div>
     </div>
 
@@ -200,20 +296,31 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>🔒 店舗全体クセ・特定日メモ（グループ共有）</span></div>
+      <div class="card-title">
+        <span>🔒 店舗全体クセ・特定日メモ</span>
+        <span id="hallMemoScopeLabel" style="font-size:10.5px;color:var(--accent);">個人専用メモ</span>
+      </div>
       <textarea id="hallGroupMemo" rows="2" placeholder="例：7のつく日はマイV全台〜ネオアイム先頭またぎ塊、通常日は好調台の隣スライド重視"></textarea>
       <button type="button" class="btn btn-sub" style="margin-top:6px;" onclick="saveHallMemo()">店舗メモをクラウド保存</button>
     </div>
   </section>
 
+  <!-- ==================== TAB 2: アカウント・合言葉・管理者認証（URL/AnonKey非表示） ==================== -->
   <section id="tab-settings" class="tab-page">
     <div class="card">
-      <div class="card-title"><span>☁️ Supabase クラウド接続 ＆ 合言葉</span></div>
-      <div style="margin-bottom:7px;"><label>Supabase Project URL</label><input type="text" id="cfgUrl"></div>
-      <div style="margin-bottom:7px;"><label>Supabase Publishable / Anon Key</label><input type="password" id="cfgKey" placeholder="eyJ... または sb_publishable_..."></div>
-      <div style="margin-bottom:9px;"><label>グループ合言葉（3アプリ共通）</label><input type="text" id="cfgGroup"></div>
-      <button type="button" class="btn btn-green" onclick="saveDbConfig()" style="margin-bottom:8px;">接続設定を保存して同期</button>
-      <button type="button" class="btn btn-sub" onclick="resetDefaultConnection()">🔄 標準キーに初期化して再接続</button>
+      <div class="card-title">
+        <span>👤 個人アカウント（3アプリ共通）</span>
+        <span id="accStatePill" class="pill kado">発行済</span>
+      </div>
+      <div id="accountSectionBody"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>☁️ クラウド連携 ＆ グループ合言葉（発行・参加）</span>
+        <span id="groupModePill" class="pill">個人のみモード</span>
+      </div>
+      <div id="groupPassphraseBody"></div>
     </div>
 
     <div class="card" style="border-color:rgba(239,68,68,0.4);">
@@ -225,6 +332,7 @@
     </div>
   </section>
 
+  <!-- ==================== TAB 3: 管理者専用データ登録 ==================== -->
   <section id="tab-admin" class="tab-page">
     <div class="card" style="border-color:rgba(239,68,68,0.45);">
       <div class="card-title"><span style="color:#fca5a5;">📥 店舗公開データ 一括＆単発登録</span></div>
@@ -233,20 +341,23 @@
         <div><label>対象営業日（JST）</label><input type="date" id="pubDate"></div>
       </div>
       <div style="margin-bottom:10px;">
-        <div class="card-title" style="margin-bottom:4px;"><span>⚡ CSV / スペース区切り一括インポート</span><span style="font-size:11px;color:var(--muted);">形式: 台番,総G,BB,RB</span></div>
+        <div class="card-title" style="margin-bottom:4px;">
+          <span>⚡ CSV / スペース区切り一括インポート</span>
+          <span style="font-size:11px;color:var(--muted);">形式: 台番,総G,BB,RB</span>
+        </div>
         <textarea id="bulkCsvInput" rows="6" placeholder="731,5144,20,12&#10;732,2939,13,9"></textarea>
         <button type="button" class="btn btn-primary" style="margin-top:7px;" onclick="saveBulkPublicLogs()">一括インポート実行（重複自動整理）</button>
       </div>
       <details>
         <summary style="cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:6px;">＋ 1台ずつ手動で登録・修正する</summary>
         <div class="grid-3" style="margin:6px 0;">
-          <div><label>台番号</label><input type="number" id="pubUnitNo" oninput="autoFillPublicMachine()"></div>
+          <div><label>台番号</label><input type="number" id="pubUnitNo" inputmode="numeric" oninput="autoFillPublicMachine()"></div>
           <div><label>機種</label><select id="pubMachine"></select></div>
-          <div><label>総回転数</label><input type="number" id="pubTotalG"></div>
+          <div><label>総回転数</label><input type="number" id="pubTotalG" inputmode="numeric"></div>
         </div>
         <div class="grid-2" style="margin-bottom:8px;">
-          <div><label>BB回数</label><input type="number" id="pubBig"></div>
-          <div><label>RB回数</label><input type="number" id="pubReg"></div>
+          <div><label>BB回数</label><input type="number" id="pubBig" inputmode="numeric"></div>
+          <div><label>RB回数</label><input type="number" id="pubReg" inputmode="numeric"></div>
         </div>
         <button type="button" class="btn btn-green" onclick="saveSinglePublicLog()">1台分のデータを登録/上書き</button>
       </details>
@@ -259,8 +370,8 @@
         <div><label>配置機種</label><select id="adminMachineSelect"></select></div>
       </div>
       <div class="grid-3" style="margin-bottom:8px;">
-        <div><label>開始台番</label><input type="number" id="adminStartUnit"></div>
-        <div><label>終了台番</label><input type="number" id="adminEndUnit"></div>
+        <div><label>開始台番</label><input type="number" id="adminStartUnit" inputmode="numeric"></div>
+        <div><label>終了台番</label><input type="number" id="adminEndUnit" inputmode="numeric"></div>
         <div><label>島・位置メモ</label><input type="text" id="adminAreaNote"></div>
       </div>
       <button type="button" class="btn btn-danger" onclick="adminUpdateUnitMap()">公式台番マスタを更新実行</button>
@@ -268,7 +379,8 @@
   </section>
 </div>
 
-<div class="modal-bg" id="unitModal" onclick="if(event.target===this)closeUnitModal()">
+<!-- ==================== 台番詳細カルテ＆トラッカー転送モーダル ==================== -->
+<div class="modal-bg" id="unitModal" onclick="if(event.target===this) closeUnitModal()">
   <div class="modal-sheet">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
       <div id="modalUnitTitle" style="font-size:15px;font-weight:900;"></div>
@@ -276,7 +388,7 @@
     </div>
     <div id="modalUnitBadges" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
-      <button type="button" class="btn btn-primary" onclick="transferToTracker('zero')">🌅 朝イチ(0G)でトラッカーへ</button>
+      <button type="button" class="btn btn-primary" onclick="transferToTracker('zero')">🌅 朝イチ(0G)で実戦へ</button>
       <button type="button" id="btnTransferMid" class="btn btn-amber" onclick="transferToTracker('mid')">🔄 選択日数値で途中打ちへ</button>
     </div>
     <div style="margin-bottom:10px;">
@@ -291,29 +403,49 @@
   </div>
 </div>
 
+<!-- ==================== LINE対応カスタムモーダル ==================== -->
+<div id="customModalBg" class="cmodal-bg" onclick="if(event.target===this) closeCustomModal()">
+  <div class="cmodal-box" id="customModalContent"></div>
+</div>
+
 <nav id="bottomNav" class="bottom-nav">
   <button type="button" class="nav-item active" data-tab="analyze" onclick="switchTab('analyze', this)"><span style="font-size:17px;">📊</span>ヒートマップ予想</button>
-  <button type="button" class="nav-item" data-tab="settings" onclick="switchTab('settings', this)"><span style="font-size:17px;">⚙️</span>DB接続・認証</button>
+  <button type="button" class="nav-item" data-tab="settings" onclick="switchTab('settings', this)"><span style="font-size:17px;">👤</span>アカウント・設定</button>
   <button type="button" class="nav-item admin-tab" data-tab="admin" onclick="switchTab('admin', this)"><span style="font-size:17px;">🛡️</span>データ管理</button>
 </nav>
 
 <script>
-const DEFAULT_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
-const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA';
-const DEFAULT_GROUP_CODE = 'GUNMA-DEMO';
+// =========================================================
+// バックデータ固定のSupabase接続情報（画面には一切表示しない）
+// =========================================================
+const INTERNAL_SB_URL = 'https://ztwxerdoeazhcewgzwgp.supabase.co';
+const INTERNAL_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0d3hlcmRvZWF6aGNld2d6d2dwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTE5ODYsImV4cCI6MjExMjgyNzk4Nn0.m3qKQFYt6cUpzruNPGTHEJb2iACJD0XGWL23WFstBlA';
 
-const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const ESC_MAP = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
 function escHtml(str) {
   return String(str == null ? '' : str).replace(/[&<>"']/g, function(ch) { return ESC_MAP[ch]; });
 }
-function readCfg(lsKey, defVal) {
+
+// LINE内ブラウザやプライベートモードでも落ちない安全なストレージラッパー
+const memStore = {};
+function safeGet(k, defVal) {
   try {
-    const v = localStorage.getItem(lsKey);
-    return (v && v.trim()) ? v.trim() : defVal;
-  } catch (e) { return defVal; }
+    const v = localStorage.getItem(k);
+    if (v !== null && v !== undefined) return v;
+  } catch (e) {}
+  return Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : defVal;
 }
+function safeSet(k, v) {
+  memStore[k] = String(v);
+  try { localStorage.setItem(k, String(v)); } catch (e) {}
+}
+function safeRemove(k) {
+  delete memStore[k];
+  try { localStorage.removeItem(k); } catch (e) {}
+}
+
 function getJstDateStr(d) {
-  const base = d ? d : new Date();
+  const base = d || new Date();
   const jst = new Date(base.getTime() + (9 * 60 + base.getTimezoneOffset()) * 60000);
   return jst.getFullYear() + '-' + String(jst.getMonth() + 1).padStart(2, '0') + '-' + String(jst.getDate()).padStart(2, '0');
 }
@@ -324,65 +456,71 @@ function normDateStr(s) {
   }
   return String(s || '').slice(0, 10);
 }
-function goApp(targetFile) {
-  const proto = window.location.protocol;
-  if (proto === 'content:' || proto === 'blob:' || proto === 'data:') {
-    alert('現在のビューア環境では別ファイルへの直接移動が制限されています。Chrome本体から「' + targetFile + '」を開いてください。');
-    return;
-  }
-  window.location.href = targetFile;
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(function() { el.style.display = 'none'; }, 2500);
 }
 
+// =========================================================
+// 3アプリ共通バックデータ：群馬31店舗マスタ ＆ 全10機種スペック
+// =========================================================
 const GUNMA_HALLS = [
-  { id: 'maruhan_ota_shindocho', area: '太田', name: 'マルハン太田新道町店', rate: 4.6, eventDays: '7のつく日・5のつく日' },
-  { id: 'maruhan_maebashi_inter', area: '前橋', name: 'マルハンメガシティ前橋インター', rate: 4.6, eventDays: '7のつく日・27日' },
-  { id: 'maruhan_kuragano', area: '高崎', name: 'マルハン倉賀野店', rate: 4.6, eventDays: '7のつく日' },
-  { id: 'maruhan_isesaki', area: '伊勢崎', name: 'マルハンメガシティ伊勢崎', rate: 4.6, eventDays: '7のつく日' },
-  { id: 'dstation_ota', area: '太田', name: "スーパーD'ステーション太田店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_ota_yajima', area: '太田', name: "D'ステーション太田矢島店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_takasaki', area: '高崎', name: "スーパーD'ステーション高崎本店", rate: 4.6, eventDays: '3・9のつく日・22日' },
-  { id: 'dstation_kuragano', area: '高崎', name: "スーパーD'ステーション倉賀野店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_kaneko', area: '高崎', name: "スーパーD'ステーション金古店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_maebashi_otone', area: '前橋', name: "スーパーD'ステーション前橋大利根店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_maebashi_wakamiya', area: '前橋', name: "D'ステーション前橋若宮店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_garden_maebashi', area: '前橋', name: "スーパーD'ステーションガーデン前橋店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_isesaki', area: '伊勢崎', name: "D'ステーション伊勢崎店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_omama', area: 'みどり', name: "スーパーD'ステーション大間々店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_tatebayashi', area: '館林', name: "D'ステーション館林店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_shibukawa_inter', area: '渋川', name: "D'ステーション渋川インター店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_numata', area: '沼田', name: "D'ステーション沼田店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_tomioka', area: '富岡', name: "D'ステーション富岡店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_annaka', area: '安中', name: "D'ステーション安中店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'dstation_nakanojo', area: '吾妻', name: "D'ステーション中之条店", rate: 4.6, eventDays: '3・9のつく日' },
-  { id: 'bigmarch_takasaki_oyagi', area: '高崎', name: 'ビックマーチ高崎おおやぎ店', rate: 5.2, eventDays: '3・9のつく日' },
-  { id: 'bigmarch_yattajima', area: '伊勢崎', name: 'ビックマーチ八斗島店', rate: 5.2, eventDays: '3・9のつく日' },
-  { id: 'bigmarch_kiryu', area: 'みどり', name: 'ビックマーチ桐生店', rate: 5.2, eventDays: '3・9のつく日' },
-  { id: 'bigmarch_isesaki', area: '伊勢崎', name: 'ビックマーチ伊勢崎店', rate: 5.2, eventDays: '3・9のつく日' },
-  { id: 'ps_brand_isesaki', area: '伊勢崎', name: 'PSブランド伊勢崎店(47枚)', rate: 4.7, eventDays: '' },
-  { id: 'ps_brand_ota', area: '太田', name: 'PSブランド太田店(20スロ)', rate: 5.0, eventDays: '' },
-  { id: 'bigtsubame_takasaki', area: '高崎', name: 'ビックつばめ高崎店', rate: 4.6, eventDays: '' },
-  { id: 'slot_sanei', area: '前橋', name: 'スロット サンエイ', rate: 4.6, eventDays: '' },
-  { id: 'alive_ota', area: '太田', name: 'ALIVE 太田店', rate: 4.6, eventDays: '' },
-  { id: 'asuka_yabuzuka', area: '太田', name: 'アスカ薮塚店', rate: 4.6, eventDays: '' },
-  { id: 'ciao_numata', area: '沼田', name: 'チャオ 沼田店', rate: 4.6, eventDays: '' },
-  { id: 'other', area: '他', name: 'その他店舗', rate: 4.6, eventDays: '' }
+  { id:'maruhan_ota_shindocho', area:'太田', name:'マルハン太田新道町店', rate:4.6, eventDays:'7のつく日・5のつく日' },
+  { id:'maruhan_maebashi_inter', area:'前橋', name:'マルハンメガシティ前橋インター', rate:4.6, eventDays:'7のつく日・27日' },
+  { id:'maruhan_kuragano', area:'高崎', name:'マルハン倉賀野店', rate:4.6, eventDays:'7のつく日' },
+  { id:'maruhan_isesaki', area:'伊勢崎', name:'マルハンメガシティ伊勢崎', rate:4.6, eventDays:'7のつく日' },
+  { id:'dstation_ota', area:'太田', name:"スーパーD'ステーション太田店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_ota_yajima', area:'太田', name:"D'ステーション太田矢島店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_takasaki', area:'高崎', name:"スーパーD'ステーション高崎本店", rate:4.6, eventDays:'3・9のつく日・22日' },
+  { id:'dstation_kuragano', area:'高崎', name:"スーパーD'ステーション倉賀野店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_kaneko', area:'高崎', name:"スーパーD'ステーション金古店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_maebashi_otone', area:'前橋', name:"スーパーD'ステーション前橋大利根店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_maebashi_wakamiya', area:'前橋', name:"D'ステーション前橋若宮店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_garden_maebashi', area:'前橋', name:"スーパーD'ステーションガーデン前橋店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_isesaki', area:'伊勢崎', name:"D'ステーション伊勢崎店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_omama', area:'みどり', name:"スーパーD'ステーション大間々店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_tatebayashi', area:'館林', name:"D'ステーション館林店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_shibukawa_inter', area:'渋川', name:"D'ステーション渋川インター店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_numata', area:'沼田', name:"D'ステーション沼田店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_tomioka', area:'富岡', name:"D'ステーション富岡店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_annaka', area:'安中', name:"D'ステーション安中店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'dstation_nakanojo', area:'吾妻', name:"D'ステーション中之条店", rate:4.6, eventDays:'3・9のつく日' },
+  { id:'bigmarch_takasaki_oyagi', area:'高崎', name:'ビックマーチ高崎おおやぎ店', rate:5.2, eventDays:'3・9のつく日' },
+  { id:'bigmarch_yattajima', area:'伊勢崎', name:'ビックマーチ八斗島店', rate:5.2, eventDays:'3・9のつく日' },
+  { id:'bigmarch_kiryu', area:'みどり', name:'ビックマーチ桐生店', rate:5.2, eventDays:'3・9のつく日' },
+  { id:'bigmarch_isesaki', area:'伊勢崎', name:'ビックマーチ伊勢崎店', rate:5.2, eventDays:'3・9のつく日' },
+  { id:'ps_brand_isesaki', area:'伊勢崎', name:'PSブランド伊勢崎店(47枚)', rate:4.7, eventDays:'' },
+  { id:'ps_brand_ota', area:'太田', name:'PSブランド太田店(20スロ)', rate:5.0, eventDays:'' },
+  { id:'bigtsubame_takasaki', area:'高崎', name:'ビックつばめ高崎店', rate:4.6, eventDays:'' },
+  { id:'slot_sanei', area:'前橋', name:'スロット サンエイ', rate:4.6, eventDays:'' },
+  { id:'alive_ota', area:'太田', name:'ALIVE 太田店', rate:4.6, eventDays:'' },
+  { id:'asuka_yabuzuka', area:'太田', name:'アスカ薮塚店', rate:4.6, eventDays:'' },
+  { id:'ciao_numata', area:'沼田', name:'チャオ 沼田店', rate:4.6, eventDays:'' },
+  { id:'other', area:'他', name:'その他店舗', rate:4.6, eventDays:'' }
 ];
 
-const DEFAULT_MACHINES = {
-  my5: { name: 'マイジャグラーV', short: 'マイV', bigCoins: 240, regCoins: 96, big: [273.1, 270.8, 266.4, 254.0, 240.1, 229.1], reg: [409.6, 385.5, 336.1, 290.0, 268.6, 229.1], payout: [97.0, 98.0, 99.9, 102.8, 105.3, 109.4] },
-  my6: { name: 'マイジャグラーVI', short: 'マイVI', bigCoins: 240, regCoins: 96, big: [273.1, 270.8, 266.4, 254.0, 240.1, 229.1], reg: [409.6, 385.5, 336.1, 290.0, 268.6, 229.1], payout: [97.0, 98.0, 99.9, 102.8, 105.3, 109.4] },
-  gogo3: { name: 'Sゴーゴージャグラー3KA', short: 'ゴゴ3', bigCoins: 240, regCoins: 96, big: [259.0, 258.0, 257.0, 254.0, 247.3, 234.9], reg: [354.2, 332.7, 306.2, 268.6, 247.3, 234.9], payout: [97.2, 98.2, 99.4, 101.6, 103.8, 106.5] },
-  neo_im: { name: 'ネオアイムジャグラーEX', short: 'ネオアイム', bigCoins: 252, regCoins: 96, big: [273.1, 269.7, 269.7, 259.0, 259.0, 255.0], reg: [439.8, 399.6, 331.0, 315.1, 255.0, 255.0], payout: [97.0, 98.0, 99.5, 101.1, 103.3, 105.5] },
-  funky2: { name: 'ファンキージャグラー2', short: 'ファンキー2', bigCoins: 240, regCoins: 96, big: [266.4, 259.0, 256.0, 249.2, 240.1, 219.9], reg: [439.8, 407.1, 366.1, 322.8, 299.3, 262.1], payout: [97.0, 98.5, 99.8, 102.0, 104.3, 109.0] },
-  happy3: { name: 'ハッピージャグラーV Ⅲ', short: 'ハッピーV3', bigCoins: 240, regCoins: 96, big: [273.1, 270.8, 263.2, 254.0, 239.2, 226.0], reg: [397.2, 362.1, 332.7, 300.6, 273.1, 256.0], payout: [97.0, 98.1, 99.7, 102.9, 105.8, 108.4] },
-  girls_ss: { name: 'ジャグラーガールズSS', short: 'ガールズSS', bigCoins: 240, regCoins: 96, big: [273.1, 270.8, 260.1, 250.1, 243.6, 226.0], reg: [381.0, 350.5, 316.6, 281.3, 270.8, 252.1], payout: [97.0, 98.2, 99.8, 102.3, 104.5, 107.5] },
-  mr_jug: { name: 'ミスタージャグラー', short: 'ミスター', bigCoins: 240, regCoins: 96, big: [268.6, 267.5, 260.1, 249.2, 240.9, 237.4], reg: [374.5, 354.2, 331.0, 291.3, 257.0, 237.4], payout: [97.0, 98.0, 99.6, 102.4, 105.2, 107.3] },
-  ultra_miracle: { name: 'ウルトラミラクルジャグラー', short: 'ウルミラ', bigCoins: 240, regCoins: 96, big: [267.5, 261.1, 256.0, 242.7, 233.2, 216.3], reg: [425.6, 402.1, 350.5, 322.8, 297.9, 277.7], payout: [97.0, 98.1, 99.8, 102.1, 104.5, 108.1] },
-  hanabi_bt: { name: '新ハナビ / BT技術介入機', short: 'BT/ハナビ', bigCoins: 202, regCoins: 104, big: [277.7, 275.4, 273.1, 268.6, 264.3, 259.0], reg: [385.5, 368.2, 344.9, 327.7, 309.1, 287.4], payout: [100.0, 102.0, 103.0, 104.5, 106.5, 109.0] }
+const MACHINES = {
+  my5:{ name:'マイジャグラーV', short:'マイV', bigCoins:240, regCoins:96, big:[273.1,270.8,266.4,254.0,240.1,229.1], reg:[409.6,385.5,336.1,290.0,268.6,229.1], payout:[97.0,98.0,99.9,102.8,105.3,109.4] },
+  my6:{ name:'マイジャグラーVI', short:'マイVI', bigCoins:240, regCoins:96, big:[273.1,270.8,266.4,254.0,240.1,229.1], reg:[409.6,385.5,336.1,290.0,268.6,229.1], payout:[97.0,98.0,99.9,102.8,105.3,109.4] },
+  gogo3:{ name:'Sゴーゴージャグラー3KA', short:'ゴゴ3', bigCoins:240, regCoins:96, big:[259.0,258.0,257.0,254.0,247.3,234.9], reg:[354.2,332.7,306.2,268.6,247.3,234.9], payout:[97.2,98.2,99.4,101.6,103.8,106.5] },
+  neo_im:{ name:'ネオアイムジャグラーEX', short:'ネオアイム', bigCoins:252, regCoins:96, big:[273.1,269.7,269.7,259.0,259.0,255.0], reg:[439.8,399.6,331.0,315.1,255.0,255.0], payout:[97.0,98.0,99.5,101.1,103.3,105.5] },
+  funky2:{ name:'ファンキージャグラー2', short:'ファンキー2', bigCoins:240, regCoins:96, big:[266.4,259.0,256.0,249.2,240.1,219.9], reg:[439.8,407.1,366.1,322.8,299.3,262.1], payout:[97.0,98.5,99.8,102.0,104.3,109.0] },
+  happy3:{ name:'ハッピージャグラーV Ⅲ', short:'ハッピーV3', bigCoins:240, regCoins:96, big:[273.1,270.8,263.2,254.0,239.2,226.0], reg:[397.2,362.1,332.7,300.6,273.1,256.0], payout:[97.0,98.1,99.7,102.9,105.8,108.4] },
+  girls_ss:{ name:'ジャグラーガールズSS', short:'ガールズSS', bigCoins:240, regCoins:96, big:[273.1,270.8,260.1,250.1,243.6,226.0], reg:[381.0,350.5,316.6,281.3,270.8,252.1], payout:[97.0,98.2,99.8,102.3,104.5,107.5] },
+  mr_jug:{ name:'ミスタージャグラー', short:'ミスター', bigCoins:240, regCoins:96, big:[268.6,267.5,260.1,249.2,240.9,237.4], reg:[374.5,354.2,331.0,291.3,257.0,237.4], payout:[97.0,98.0,99.6,102.4,105.2,107.3] },
+  ultra_miracle:{ name:'ウルトラミラクルジャグラー', short:'ウルミラ', bigCoins:240, regCoins:96, big:[267.5,261.1,256.0,242.7,233.2,216.3], reg:[425.6,402.1,350.5,322.8,297.9,277.7], payout:[97.0,98.1,99.8,102.1,104.5,108.1] },
+  hanabi_bt:{ name:'新ハナビ / BT技術介入機', short:'BT/ハナビ', bigCoins:202, regCoins:104, big:[277.7,275.4,273.1,268.6,264.3,259.0], reg:[385.5,368.2,344.9,327.7,309.1,287.4], payout:[100.0,102.0,103.0,104.5,106.5,109.0] }
 };
 
-let MACHINES = JSON.parse(JSON.stringify(DEFAULT_MACHINES));
-let sbClient = null, sbClientSig = '', isAdmin = false;
+// =========================================================
+// 状態変数 ＆ 個人アカウント・グループ合言葉（3アプリ完全互換）
+// =========================================================
+let sbClient = null, isAdmin = false, dbInitialized = false;
+let userAccount = null; // { accountId:'acc_xxxxxxxx', tag:'4821', name:'名前' }
 let cachedUnitMap = {};
 let hallLogsCache = {};
 let hallLatestDateMap = {};
@@ -390,57 +528,533 @@ let hmDirty = true;
 let hmDisplayMode = 'rb_comb', hmEmphasizeHighG = false, nextTargetMode = 'event';
 let modalContext = null;
 
-function getSbUrl() { return readCfg('jug_sb_url', DEFAULT_SB_URL); }
-function getSbKey() { return readCfg('jug_sb_key', DEFAULT_SB_KEY); }
-function getGroupCode() { return readCfg('jug_group_code', DEFAULT_GROUP_CODE); }
+function sanitizeName(raw) {
+  return String(raw || '').replace(/[\|\r\n\t]/g, ' ').trim().slice(0, 18);
+}
+function sanitizePassphrase(raw) {
+  return String(raw || '').replace(/[\r\n\t]/g, '').trim().slice(0, 36);
+}
+function generateRandomChars(len) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+  return out;
+}
+function createAccountObject(displayName) {
+  const clean = sanitizeName(displayName) || 'プレイヤー';
+  const tag = String(Math.floor(1000 + Math.random() * 9000));
+  const code8 = generateRandomChars(8).toLowerCase();
+  return { accountId:'acc_' + code8, tag:tag, name:clean };
+}
+
+function getTeamPassphrase() {
+  return sanitizePassphrase(safeGet('jug_team_passphrase', ''));
+}
+function setTeamPassphrase(pass) {
+  const clean = sanitizePassphrase(pass);
+  if (clean) safeSet('jug_team_passphrase', clean);
+  else safeRemove('jug_team_passphrase');
+  syncSharedStorageKeys();
+  updateMemoScopeLabel();
+}
+function getActiveMemoScopeCode() {
+  if (!userAccount) return '';
+  const team = getTeamPassphrase();
+  return team ? team : ('SOLO_' + userAccount.accountId);
+}
+function getEncodedUserId() {
+  if (!userAccount) return '';
+  return userAccount.accountId + '|' + userAccount.tag + '|' + sanitizeName(userAccount.name);
+}
+function getRecoveryCode(acc) {
+  const a = acc || userAccount;
+  if (!a) return '';
+  return 'JUG-' + a.tag + '-' + a.accountId.replace(/^acc_/, '').toUpperCase();
+}
+
+function syncSharedStorageKeys() {
+  safeSet('jug_sb_url', INTERNAL_SB_URL);
+  safeSet('jug_sb_key', INTERNAL_SB_KEY);
+  if (!userAccount) {
+    safeRemove('jug_group_code');
+    return;
+  }
+  safeSet('jug_user_id', getEncodedUserId());
+  safeSet('jug_group_code', getActiveMemoScopeCode());
+}
+
+function loadUserAccount() {
+  try {
+    const raw = safeGet('jug_user_account_v1', '');
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && obj.accountId && obj.tag && obj.name) {
+        userAccount = {
+          accountId:String(obj.accountId),
+          tag:String(obj.tag),
+          name:sanitizeName(obj.name) || 'プレイヤー'
+        };
+      }
+    }
+  } catch (e) { userAccount = null; }
+
+  // tracker.html / ledger.html からのURLパラメータ連携受信
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const accParam = String(params.get('acc') || '').trim().toUpperCase();
+    const nameParam = sanitizeName(params.get('name') || '');
+    const passParam = sanitizePassphrase(params.get('pass') || '');
+    if (accParam) {
+      const m = accParam.match(/^JUG-(\d{4})-([A-Z0-9]{6,12})$/);
+      if (m && !userAccount) {
+        userAccount = { accountId:'acc_' + m[2].toLowerCase(), tag:m[1], name:nameParam || 'プレイヤー' };
+        safeSet('jug_user_account_v1', JSON.stringify(userAccount));
+      }
+      if (passParam && !getTeamPassphrase()) {
+        safeSet('jug_team_passphrase', passParam);
+      }
+      try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+    }
+  } catch (e) {}
+
+  syncSharedStorageKeys();
+}
+
+function saveUserAccount(acc) {
+  userAccount = acc;
+  if (acc) safeSet('jug_user_account_v1', JSON.stringify(acc));
+  else {
+    safeRemove('jug_user_account_v1');
+    dbInitialized = false;
+    hallLogsCache = {};
+    document.getElementById('hmContainer').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">ロック中</div>';
+    document.getElementById('targetCandidatesBox').innerHTML = '';
+  }
+  syncSharedStorageKeys();
+  updateAuthAndGateUI();
+}
+
+function updateMemoScopeLabel() {
+  const el = document.getElementById('hallMemoScopeLabel');
+  if (!el) return;
+  const team = getTeamPassphrase();
+  el.textContent = team ? ('👥 グループ共有メモ (' + team + ')') : '👤 個人専用メモ';
+}
+
+function updateAuthAndGateUI() {
+  const gate = document.getElementById('accountLockGate');
+  const badge = document.getElementById('headerAccBadge');
+  if (!userAccount) {
+    gate.classList.add('open');
+    badge.textContent = '🔒 未登録';
+  } else {
+    gate.classList.remove('open');
+    badge.textContent = '👤 ' + userAccount.name;
+    updateMemoScopeLabel();
+  }
+}
+
 function getAdminSecret() {
-  const a = readCfg('jug_admin_secret', '');
+  const a = String(safeGet('jug_admin_secret', '')).trim();
   if (a) return a;
   try { return (sessionStorage.getItem('jug_admin_secret') || '').trim(); } catch (e) { return ''; }
 }
 
+// =========================================================
+// LINE対応 カスタムモーダル ＆ コピー・LINE共有・アプリ間遷移
+// =========================================================
+let modalConfirmCallback = null;
+
+function openCustomModal(html) {
+  document.getElementById('customModalContent').innerHTML = html;
+  document.getElementById('customModalBg').classList.add('open');
+}
+function closeCustomModal() {
+  document.getElementById('customModalBg').classList.remove('open');
+  modalConfirmCallback = null;
+}
+
+function uiAlert(title, msgHtml) {
+  openCustomModal(
+    '<div style="font-size:15px;font-weight:800;margin-bottom:8px;">' + escHtml(title) + '</div>' +
+    '<div style="font-size:13px;color:#cbd5e1;line-height:1.55;margin-bottom:14px;">' + msgHtml + '</div>' +
+    '<button type="button" class="btn btn-primary" onclick="closeCustomModal()">OK</button>'
+  );
+}
+
+function uiConfirm(title, msgHtml, okLabel, isDanger, onOk) {
+  modalConfirmCallback = onOk;
+  openCustomModal(
+    '<div style="font-size:15px;font-weight:800;margin-bottom:8px;">' + escHtml(title) + '</div>' +
+    '<div style="font-size:13px;color:#cbd5e1;line-height:1.55;margin-bottom:14px;">' + msgHtml + '</div>' +
+    '<div class="grid-2">' +
+      '<button type="button" class="btn btn-sub" onclick="closeCustomModal()">キャンセル</button>' +
+      '<button type="button" class="btn ' + (isDanger ? 'btn-danger' : 'btn-amber') + '" onclick="runModalConfirm()">' + escHtml(okLabel || '実行') + '</button>' +
+    '</div>'
+  );
+}
+function runModalConfirm() {
+  const fn = modalConfirmCallback;
+  closeCustomModal();
+  if (typeof fn === 'function') fn();
+}
+
+async function copyTextSafe(text, label) {
+  const str = String(text || '');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(str);
+      showToast('📋 ' + (label || 'コピー') + 'しました');
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, str.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) {
+      showToast('📋 ' + (label || 'コピー') + 'しました');
+      return true;
+    }
+  } catch (e) {}
+  openCustomModal(
+    '<div style="font-size:14px;font-weight:800;margin-bottom:8px;">📋 長押しで全選択コピーしてください</div>' +
+    '<input type="text" value="' + escHtml(str) + '" readonly onclick="this.select()" style="margin-bottom:12px;text-align:center;font-weight:800;">' +
+    '<button type="button" class="btn btn-primary" onclick="closeCustomModal()">閉じる</button>'
+  );
+  return false;
+}
+
+function sendTextToLine(text) {
+  window.location.href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
+}
+
+function goApp(targetFile) {
+  if (targetFile === 'ledger.html' && !userAccount) {
+    showToast('🔒 収支アプリの利用には個人アカウント発行が必要です');
+    return;
+  }
+  syncSharedStorageKeys();
+  const proto = window.location.protocol;
+  if (proto === 'content:' || proto === 'blob:' || proto === 'data:') {
+    uiAlert('ファイル移動の案内', '現在のプレビュー環境では別ファイルへの直接ジャンプが制限されています。ブラウザまたはフォルダから「<b>' + escHtml(targetFile) + '</b>」を開いてください。');
+    return;
+  }
+  let qs = '';
+  if (userAccount) {
+    qs = '?acc=' + encodeURIComponent(getRecoveryCode()) + '&name=' + encodeURIComponent(userAccount.name);
+    const pass = getTeamPassphrase();
+    if (pass) qs += '&pass=' + encodeURIComponent(pass);
+  }
+  window.location.href = targetFile + qs;
+}
+
+// =========================================================
+// ロック画面・設定タブの個人アカウント ＆ 合言葉管理
+// =========================================================
+async function issueAccountFromGate() {
+  const inp = document.getElementById('gateAccNameInput');
+  const name = sanitizeName(inp ? inp.value : '');
+  if (!name) {
+    showToast('⚠️ 表示名を入力してください');
+    if (inp) inp.focus();
+    return;
+  }
+  const acc = createAccountObject(name);
+  saveUserAccount(acc);
+  renderSettingsTabAll();
+  initSupabase();
+
+  const recCode = getRecoveryCode(acc);
+  openCustomModal(
+    '<div style="font-size:15.5px;font-weight:900;margin-bottom:6px;">🎉 アカウントを発行しました！</div>' +
+    '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">' +
+      '<b>' + escHtml(acc.name) + ' #' + escHtml(acc.tag) + '</b> で登録しました。<br>' +
+      '別ブラウザや機種変更でも復元できるよう、引き継ぎコードを控えておいてください。' +
+    '</div>' +
+    '<div style="background:var(--bg);border:1px solid var(--accent);border-radius:9px;padding:10px;text-align:center;font-size:16px;font-weight:900;color:#fde047;margin-bottom:12px;">' +
+      escHtml(recCode) +
+    '</div>' +
+    '<div class="grid-2" style="margin-bottom:8px;">' +
+      '<button type="button" class="btn btn-sub" onclick="copyRecoveryCode()">📋 コピー</button>' +
+      '<button type="button" class="btn btn-line" onclick="shareRecoveryToLine()">💬 LINEに控える</button>' +
+    '</div>' +
+    '<button type="button" class="btn btn-amber" onclick="closeCustomModal()">台予想データを見る</button>'
+  );
+}
+
+function openRestoreAccountModal() {
+  openCustomModal(
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+      '<div style="font-size:15px;font-weight:900;">🔑 既存アカウントの復元</div>' +
+      '<button type="button" class="btn-sub btn-xs" onclick="closeCustomModal()">✕</button>' +
+    '</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">引き継ぎコード（JUG-XXXX-XXXXXXXX）と表示名を入力してください。</div>' +
+    '<div style="margin-bottom:8px;">' +
+      '<label>引き継ぎコード</label>' +
+      '<input type="text" id="restoreCodeInput" placeholder="JUG-4821-XXXXXXXX" style="text-transform:uppercase;">' +
+    '</div>' +
+    '<div style="margin-bottom:12px;">' +
+      '<label>表示名（ニックネーム）</label>' +
+      '<input type="text" id="restoreNameInput" placeholder="例: たかし" maxlength="18">' +
+    '</div>' +
+    '<div class="grid-2">' +
+      '<button type="button" class="btn btn-sub" onclick="closeCustomModal()">キャンセル</button>' +
+      '<button type="button" class="btn btn-green" onclick="submitRestoreAccount()">復元する</button>' +
+    '</div>'
+  );
+}
+
+async function submitRestoreAccount() {
+  const rawCode = String((document.getElementById('restoreCodeInput') || {}).value || '').trim().toUpperCase();
+  let name = sanitizeName((document.getElementById('restoreNameInput') || {}).value || '');
+  const m = rawCode.match(/^JUG-(\d{4})-([A-Z0-9]{6,12})$/);
+  if (!m) {
+    showToast('⚠️ コード形式（JUG-4桁-8桁）を確認してください');
+    return;
+  }
+  const tag = m[1];
+  const accountId = 'acc_' + m[2].toLowerCase();
+  const client = getSbClient();
+  if (!name && client) {
+    try {
+      const res = await client.from('play_logs').select('user_id').ilike('user_id', accountId + '|%').order('created_at', { ascending:false }).limit(1);
+      if (res.data && res.data[0] && String(res.data[0].user_id).indexOf('|') !== -1) {
+        const parts = String(res.data[0].user_id).split('|');
+        const foundName = parts.slice(2).join(' ');
+        if (foundName) name = foundName;
+      }
+    } catch (e) {}
+  }
+  if (!name) name = 'プレイヤー';
+
+  saveUserAccount({ accountId:accountId, tag:tag, name:name });
+  closeCustomModal();
+  renderSettingsTabAll();
+  await initSupabase();
+  showToast('✅ ' + name + ' #' + tag + ' を復元しました');
+}
+
+function copyRecoveryCode() { if (userAccount) copyTextSafe(getRecoveryCode(), '引き継ぎコードをコピー'); }
+function shareRecoveryToLine() {
+  if (!userAccount) return;
+  sendTextToLine('【ジャグラー予想＆トラッカー 個人アカウント控え】\n表示名: ' + userAccount.name + ' #' + userAccount.tag + '\n引き継ぎコード: ' + getRecoveryCode());
+}
+
+function renderSettingsTabAll() {
+  renderAccountSection();
+  renderGroupPassphraseSection();
+}
+
+function renderAccountSection() {
+  const pill = document.getElementById('accStatePill');
+  const box = document.getElementById('accountSectionBody');
+  if (!userAccount) {
+    pill.textContent = '未発行';
+    box.innerHTML = '<div style="font-size:12px;color:var(--muted);">ロック画面から個人アカウントを発行してください。</div>';
+    return;
+  }
+  const recCode = getRecoveryCode();
+  pill.textContent = '発行済 #' + userAccount.tag;
+  box.innerHTML =
+    '<div class="acc-id-card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+        '<div>' +
+          '<div style="font-size:10.5px;color:#93c5fd;">個人アカウント表示名 ＆ 自動識別タグ</div>' +
+          '<div style="font-size:17px;font-weight:900;">👤 ' + escHtml(userAccount.name) + ' <span style="font-size:13px;color:var(--accent);">#' + escHtml(userAccount.tag) + '</span></div>' +
+        '</div>' +
+        '<button type="button" class="btn-sub btn-xs" onclick="openRenameAccountModal()">✏️ 名前変更</button>' +
+      '</div>' +
+      '<div style="background:rgba(0,0,0,0.35);border:1px solid var(--border);border-radius:8px;padding:7px 9px;margin-bottom:8px;">' +
+        '<div style="font-size:10px;color:var(--muted);">🔑 機種変更・別ブラウザ用の引き継ぎコード</div>' +
+        '<div style="font-size:14px;font-weight:900;letter-spacing:0.5px;color:#fde047;margin-top:2px;">' + escHtml(recCode) + '</div>' +
+      '</div>' +
+      '<div class="grid-3">' +
+        '<button type="button" class="btn btn-sub" style="font-size:11.5px;padding:8px 4px;" onclick="copyRecoveryCode()">📋 コピー</button>' +
+        '<button type="button" class="btn btn-line" style="font-size:11.5px;padding:8px 4px;" onclick="shareRecoveryToLine()">💬 LINE控え</button>' +
+        '<button type="button" class="btn btn-sub" style="font-size:11.5px;padding:8px 4px;color:#fca5a5;" onclick="confirmLogoutAccount()">切替/解除</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function openRenameAccountModal() {
+  if (!userAccount) return;
+  openCustomModal(
+    '<div style="font-size:15px;font-weight:900;margin-bottom:8px;">✏️ 表示名の変更</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">名前を変更しても固有ID（#' + escHtml(userAccount.tag) + '）は維持されます。</div>' +
+    '<input type="text" id="renameAccInput" value="' + escHtml(userAccount.name) + '" maxlength="18" style="margin-bottom:12px;">' +
+    '<div class="grid-2">' +
+      '<button type="button" class="btn btn-sub" onclick="closeCustomModal()">キャンセル</button>' +
+      '<button type="button" class="btn btn-primary" onclick="submitRenameAccount()">保存する</button>' +
+    '</div>'
+  );
+}
+function submitRenameAccount() {
+  if (!userAccount) return;
+  const nextName = sanitizeName((document.getElementById('renameAccInput') || {}).value || '');
+  if (!nextName) return showToast('⚠️ 表示名を入力してください');
+  userAccount.name = nextName;
+  saveUserAccount(userAccount);
+  closeCustomModal();
+  renderAccountSection();
+  showToast('✅ 表示名を「' + nextName + '」に変更しました');
+}
+
+function confirmLogoutAccount() {
+  uiConfirm(
+    'アカウント解除の確認',
+    'この端末から個人アカウントを解除してロック画面に戻しますか？<br><span style="color:#fcd34d;font-size:11.5px;">※必ず引き継ぎコード（' + escHtml(getRecoveryCode()) + '）を控えておいてください。</span>',
+    '解除する',
+    true,
+    function() {
+      saveUserAccount(null);
+      showToast('アカウント設定を解除しました');
+    }
+  );
+}
+
+function renderGroupPassphraseSection() {
+  const pill = document.getElementById('groupModePill');
+  const box = document.getElementById('groupPassphraseBody');
+  const teamPass = getTeamPassphrase();
+
+  if (!teamPass) {
+    pill.textContent = '👤 個人のみモード';
+    pill.className = 'pill';
+    box.innerHTML =
+      '<div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;line-height:1.5;">' +
+        '現在は<b>「個人のみモード」</b>です（店舗クセメモや収支は個人専用で保存）。<br>' +
+        '仲間と店舗メモやグループ収支を共有する場合は、合言葉を発行するか仲間の合言葉を入力してください。' +
+      '</div>' +
+      '<div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:9px;">' +
+        '<div style="font-size:12px;font-weight:800;color:var(--accent);margin-bottom:6px;">✨ 新しくグループの合言葉を発行する</div>' +
+        '<div style="display:flex;gap:6px;margin-bottom:7px;">' +
+          '<input type="text" id="issuePassInput" placeholder="好きな合言葉 または 自動作成" maxlength="36">' +
+          '<button type="button" class="btn btn-sub" style="width:auto;white-space:nowrap;padding:0 11px;" onclick="fillRandomPassphrase()">🎲 自動作成</button>' +
+        '</div>' +
+        '<button type="button" class="btn btn-amber" onclick="issueAndActivatePassphrase()">✨ 合言葉を発行してグループ開始</button>' +
+      '</div>' +
+      '<div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;">' +
+        '<div style="font-size:12px;font-weight:800;color:#93c5fd;margin-bottom:6px;">🔗 仲間が発行した合言葉を入力して参加</div>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<input type="text" id="joinPassInput" placeholder="仲間から受け取った合言葉" maxlength="36">' +
+          '<button type="button" class="btn btn-green" style="width:auto;white-space:nowrap;padding:0 14px;" onclick="joinExistingPassphrase()">参加</button>' +
+        '</div>' +
+      '</div>';
+    return;
+  }
+
+  pill.textContent = '👥 グループ連携中';
+  pill.className = 'pill kado';
+  box.innerHTML =
+    '<div style="background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.45);border-radius:10px;padding:10px;margin-bottom:9px;">' +
+      '<div style="font-size:10.5px;color:#fcd34d;">現在設定中のグループ合言葉（トラッカー・収支と共通）</div>' +
+      '<div style="font-size:18px;font-weight:900;letter-spacing:0.6px;margin:2px 0 8px;">🔑 ' + escHtml(teamPass) + '</div>' +
+      '<div class="grid-3">' +
+        '<button type="button" class="btn btn-sub" style="font-size:11.5px;padding:8px 4px;" onclick="copyCurrentPassphrase()">📋 コピー</button>' +
+        '<button type="button" class="btn btn-line" style="font-size:11.5px;padding:8px 4px;" onclick="sharePassphraseToLine()">💬 LINE共有</button>' +
+        '<button type="button" class="btn btn-sub" style="font-size:11.5px;padding:8px 4px;color:#fca5a5;" onclick="leaveGroupToSolo()">個人のみへ</button>' +
+      '</div>' +
+    '</div>' +
+    '<details style="font-size:12px;color:var(--muted);">' +
+      '<summary style="cursor:pointer;padding:4px 0;">別の合言葉へ変更・新規再発行する</summary>' +
+      '<div style="margin-top:8px;display:flex;gap:6px;">' +
+        '<input type="text" id="joinPassInput" placeholder="新しい合言葉を入力" maxlength="36">' +
+        '<button type="button" class="btn btn-sub" style="width:auto;white-space:nowrap;padding:0 10px;" onclick="fillJoinRandomPass()">🎲生成</button>' +
+        '<button type="button" class="btn btn-green" style="width:auto;white-space:nowrap;padding:0 12px;" onclick="joinExistingPassphrase()">切替</button>' +
+      '</div>' +
+    '</details>';
+}
+
+function fillRandomPassphrase() {
+  const el = document.getElementById('issuePassInput');
+  if (!el) return;
+  const base = sanitizePassphrase(el.value).replace(/-[A-Z0-9]{4}$/i, '');
+  const prefix = (base && base.length <= 12) ? base.toUpperCase() : 'TEAM';
+  el.value = prefix + '-' + generateRandomChars(4);
+}
+function fillJoinRandomPass() {
+  const el = document.getElementById('joinPassInput');
+  if (el) el.value = 'TEAM-' + generateRandomChars(4);
+}
+function issueAndActivatePassphrase() {
+  const el = document.getElementById('issuePassInput');
+  let val = sanitizePassphrase(el ? el.value : '');
+  if (!val) val = 'TEAM-' + generateRandomChars(4);
+  setTeamPassphrase(val);
+  renderGroupPassphraseSection();
+  loadHallMemo(document.getElementById('anaHall').value);
+  openCustomModal(
+    '<div style="font-size:15px;font-weight:900;margin-bottom:8px;">🎉 グループ合言葉を発行しました！</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">以下の合言葉を仲間に送ると、店舗クセメモおよびトラッカー・収支アプリのグループ成績が共有されます。</div>' +
+    '<div style="background:var(--bg);border:1px solid var(--accent);border-radius:9px;padding:10px;text-align:center;font-size:18px;font-weight:900;color:#fde047;margin-bottom:12px;">' + escHtml(val) + '</div>' +
+    '<div class="grid-2" style="margin-bottom:8px;">' +
+      '<button type="button" class="btn btn-amber" onclick="copyCurrentPassphrase()">📋 コピー</button>' +
+      '<button type="button" class="btn btn-line" onclick="sharePassphraseToLine()">💬 LINEで送る</button>' +
+    '</div>' +
+    '<button type="button" class="btn btn-sub" onclick="closeCustomModal()">閉じる</button>'
+  );
+}
+function joinExistingPassphrase() {
+  const el = document.getElementById('joinPassInput');
+  const val = sanitizePassphrase(el ? el.value : '');
+  if (!val) return showToast('⚠️ 合言葉を入力してください');
+  setTeamPassphrase(val);
+  renderGroupPassphraseSection();
+  loadHallMemo(document.getElementById('anaHall').value);
+  showToast('🔗 グループ「' + val + '」に同期しました');
+}
+function copyCurrentPassphrase() {
+  const p = getTeamPassphrase();
+  if (p) copyTextSafe(p, '合言葉をコピー');
+}
+function sharePassphraseToLine() {
+  const p = getTeamPassphrase();
+  if (!p) return;
+  sendTextToLine('【ジャグラー予想＆トラッカー グループ合言葉】\n合言葉: ' + p + '\n\n個人アカウントを発行後、この合言葉を入力すると店舗メモやグループ収支が共有されます！');
+}
+function leaveGroupToSolo() {
+  uiConfirm(
+    '個人のみモードへ切替',
+    'グループ合言葉設定を解除し、「個人のみモード」に戻しますか？',
+    '個人のみに戻す',
+    false,
+    function() {
+      setTeamPassphrase('');
+      renderGroupPassphraseSection();
+      loadHallMemo(document.getElementById('anaHall').value);
+      showToast('👤 個人のみモードに切り替えました');
+    }
+  );
+}
+
+// =========================================================
+// Supabase 内部自動接続 ＆ 店舗データ検出・取得
+// =========================================================
 function fetchWithTimeout(resource, options) {
-  const opts = options ? options : {};
+  const opts = options || {};
   if (typeof AbortController === 'undefined') return fetch(resource, opts);
   const controller = new AbortController();
-  const tid = setTimeout(function() { controller.abort(); }, 12000);
-  const merged = Object.assign({}, opts, { signal: controller.signal });
-  return fetch(resource, merged).finally(function() { clearTimeout(tid); });
+  const id = setTimeout(function() { controller.abort(); }, 12000);
+  return fetch(resource, Object.assign({}, opts, { signal:controller.signal })).finally(function() { clearTimeout(id); });
 }
 
-function getOrCreateSbClient(url, key) {
+function getSbClient() {
   if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
-  const sig = url + '::' + key;
-  if (!sbClient || sbClientSig !== sig) {
-    sbClient = window.supabase.createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: { fetch: fetchWithTimeout }
+  if (!sbClient) {
+    sbClient = window.supabase.createClient(INTERNAL_SB_URL, INTERNAL_SB_KEY, {
+      auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false },
+      global: { fetch:fetchWithTimeout }
     });
-    sbClientSig = sig;
   }
   return sbClient;
-}
-
-function loadCustomMachines() {
-  try {
-    const raw = localStorage.getItem('jug_v9_machine_custom');
-    if (!raw) return;
-    const custom = JSON.parse(raw);
-    Object.keys(custom).forEach(function(k) {
-      if (MACHINES[k]) {
-        if (Array.isArray(custom[k].big)) MACHINES[k].big = custom[k].big;
-        if (Array.isArray(custom[k].reg)) MACHINES[k].reg = custom[k].reg;
-        if (Array.isArray(custom[k].payout)) MACHINES[k].payout = custom[k].payout;
-      }
-    });
-  } catch (e) {}
-}
-
-function showToast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.style.display = 'block';
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(function() { el.style.display = 'none'; }, 2500);
 }
 
 function parseDateInfo(dateStr, hall) {
@@ -454,7 +1068,7 @@ function parseDateInfo(dateStr, hall) {
   const evText = (hall && hall.eventDays) || '';
   const isHallEvent = (evText.indexOf('7のつく日') !== -1 && is7) || (evText.indexOf('5のつく日') !== -1 && is5) || (evText.indexOf('3・9') !== -1 && is39) || (evText.indexOf('22日') !== -1 && d === 22) || (evText.indexOf('27日') !== -1 && d === 27);
   const mark = is7 ? '⑦' : (is5 ? '⑤' : (lastDigit === 3 ? '③' : (lastDigit === 9 ? '⑨' : '')));
-  return { y: y, m: m, d: d, wd: wd, wdStr: wdNames[wd], is5: is5, is7: is7, is39: is39, isWeekend: isWeekend, isHallEvent: isHallEvent, mark: mark };
+  return { y:y, m:m, d:d, wd:wd, wdStr:wdNames[wd], is5:is5, is7:is7, is39:is39, isWeekend:isWeekend, isHallEvent:isHallEvent, mark:mark };
 }
 
 function calcEstDiffCoins(mCode, totalG, big, reg) {
@@ -466,7 +1080,7 @@ function calcEstDiffCoins(mCode, totalG, big, reg) {
 
 function calcPublicBayesian(mCode, totalG, big, reg) {
   const m = MACHINES[mCode] || MACHINES.my5;
-  if (!totalG || totalG <= 0) return { best: 1, highProb: 33.2, expectedSetting: 3.5 };
+  if (!totalG || totalG <= 0) return { best:1, highProb:33.2, expectedSetting:3.5 };
   const blank = Math.max(0, totalG - big - reg);
   const lls = [];
   for (let s = 0; s < 6; s++) {
@@ -479,17 +1093,17 @@ function calcPublicBayesian(mCode, totalG, big, reg) {
   const probs = weights.map(function(w) { return (w / sumW) * 100; });
   let bestIdx = 0, expS = 0;
   probs.forEach(function(p, i) { if (p > probs[bestIdx]) bestIdx = i; expS += (i + 1) * (p / 100); });
-  return { best: bestIdx + 1, highProb: Number((probs[4] + probs[5]).toFixed(1)), expectedSetting: Number(expS.toFixed(2)) };
+  return { best:bestIdx + 1, highProb:Number((probs[4] + probs[5]).toFixed(1)), expectedSetting:Number(expS.toFixed(2)) };
 }
 
 function getUnitLocalMemo(hallId, unitNo) {
-  try { return (JSON.parse(localStorage.getItem('jug_v9_unit_memos') || '{}'))[hallId + ':' + unitNo] || ''; } catch (e) { return ''; }
+  try { return (JSON.parse(safeGet('jug_v9_unit_memos', '{}')))[hallId + ':' + unitNo] || ''; } catch (e) { return ''; }
 }
 function setUnitLocalMemo(hallId, unitNo, txt) {
   try {
-    const all = JSON.parse(localStorage.getItem('jug_v9_unit_memos') || '{}');
+    const all = JSON.parse(safeGet('jug_v9_unit_memos', '{}'));
     if (txt) all[hallId + ':' + unitNo] = txt; else delete all[hallId + ':' + unitNo];
-    localStorage.setItem('jug_v9_unit_memos', JSON.stringify(all));
+    safeSet('jug_v9_unit_memos', JSON.stringify(all));
   } catch (e) {}
 }
 
@@ -508,6 +1122,7 @@ function populateHallSelects(selectedHallId) {
     const suffix = latest ? ' (最新' + latest.slice(5) + ')' : '';
     return '<option value="' + h.id + '">' + mark + '[' + escHtml(h.area) + '] ' + escHtml(h.name) + suffix + '</option>';
   }).join('');
+
   ['anaHall', 'pubHall', 'adminHallSelect'].forEach(function(id) {
     const el = document.getElementById(id);
     const prev = el.value;
@@ -540,9 +1155,10 @@ function quickSwitchHall(hid) {
   document.getElementById('anaHall').value = hid;
   onHallSelectChange();
 }
+
 function onHallSelectChange() {
   const hid = document.getElementById('anaHall').value;
-  try { localStorage.setItem('jug_ana_last_hall', hid); } catch (e) {}
+  safeSet('jug_ana_last_hall', hid);
   populateHallSelects(hid);
   reloadHallData(false);
 }
@@ -561,65 +1177,61 @@ async function connectAndDiscover(client) {
     if (!res.data || res.data.length < 1000) break;
     from += 1000;
   }
-  try { localStorage.setItem('jug_v9_unit_map_cache', JSON.stringify(simpleMapForTracker)); } catch (e) {}
+  safeSet('jug_v9_unit_map_cache', JSON.stringify(simpleMapForTracker));
 
   hallLatestDateMap = {};
-  const scan = await client.from('public_unit_logs').select('hall_id,play_date').order('play_date', { ascending: false }).limit(5000);
+  const scan = await client.from('public_unit_logs').select('hall_id,play_date').order('play_date', { ascending:false }).limit(4000);
   if (!scan.error && scan.data) {
     scan.data.forEach(function(r) {
       if (!r.hall_id) return;
       const dt = normDateStr(r.play_date);
-      if (!hallLatestDateMap[r.hall_id] || dt > hallLatestDateMap[r.hall_id]) hallLatestDateMap[r.hall_id] = dt;
+      if (!hallLatestDateMap[r.hall_id] || dt > hallLatestDateMap[r.hall_id]) {
+        hallLatestDateMap[r.hall_id] = dt;
+      }
       if (!GUNMA_HALLS.some(function(h) { return h.id === r.hall_id; })) {
-        GUNMA_HALLS.splice(GUNMA_HALLS.length - 1, 0, { id: r.hall_id, area: '登録店', name: r.hall_id, rate: 4.6, eventDays: '' });
+        GUNMA_HALLS.splice(GUNMA_HALLS.length - 1, 0, { id:r.hall_id, area:'登録店', name:r.hall_id, rate:4.6, eventDays:'' });
       }
     });
   }
 }
 
 async function initSupabase() {
-  let url = getSbUrl(), key = getSbKey();
+  // 未発行時は絶対にデータを読まない（閲覧ロック厳守）
+  if (!userAccount) return;
   const badge = document.getElementById('dbStatusBadge');
-  let client = getOrCreateSbClient(url, key);
+  const client = getSbClient();
   if (!client) {
     badge.textContent = 'オフライン'; badge.className = 'badge-db err';
-    document.getElementById('hmContainer').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);">通信状態を確認してから「🔄 最新データ取得」を押してください。</div>';
+    document.getElementById('hmContainer').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);">ネットワーク接続を確認してから右上の「🔄 最新データ取得」を押してください。</div>';
     return;
   }
-  try {
-    try {
-      await connectAndDiscover(client);
-    } catch (firstErr) {
-      if (url !== DEFAULT_SB_URL || key !== DEFAULT_SB_KEY) {
-        url = DEFAULT_SB_URL; key = DEFAULT_SB_KEY;
-        try { localStorage.setItem('jug_sb_url', url); localStorage.setItem('jug_sb_key', key); } catch (e) {}
-        document.getElementById('cfgUrl').value = url;
-        document.getElementById('cfgKey').value = key;
-        client = getOrCreateSbClient(url, key);
-        await connectAndDiscover(client);
-      } else {
-        throw firstErr;
-      }
-    }
+  badge.textContent = '接続中...';
+  document.getElementById('hmContainer').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">店舗データを読み込んでいます...</div>';
 
-    let targetHall = readCfg('jug_ana_last_hall', document.getElementById('anaHall').value || 'maruhan_ota_shindocho');
+  try {
+    await connectAndDiscover(client);
+    let targetHall = safeGet('jug_ana_last_hall', document.getElementById('anaHall').value || 'maruhan_ota_shindocho');
     const availableHalls = Object.keys(hallLatestDateMap).sort(function(a, b) {
       return hallLatestDateMap[b].localeCompare(hallLatestDateMap[a]);
     });
-    if (!hallLatestDateMap[targetHall] && availableHalls.length > 0) targetHall = availableHalls[0];
+    if (!hallLatestDateMap[targetHall] && availableHalls.length > 0) {
+      targetHall = availableHalls[0];
+    }
     populateHallSelects(targetHall);
 
-    badge.textContent = 'DB接続中 (' + Object.keys(cachedUnitMap).length + '台)';
+    dbInitialized = true;
+    badge.textContent = '同期OK (' + Object.keys(cachedUnitMap).length + '台)';
     badge.className = 'badge-db ok';
     await reloadHallData(false);
   } catch (e) {
-    badge.textContent = 'DB接続エラー'; badge.className = 'badge-db err';
-    document.getElementById('hmContainer').innerHTML = '<div style="padding:20px;text-align:center;color:#fca5a5;">データ取得エラー: ' + escHtml(e.message || '通信失敗') + '</div>';
+    badge.textContent = '通信エラー'; badge.className = 'badge-db err';
+    document.getElementById('hmContainer').innerHTML = '<div style="padding:20px;text-align:center;color:#fca5a5;">データ取得エラー: ' + escHtml(e.message || '電波状況を確認して再取得してください') + '</div>';
   }
 }
 
 async function fetchHallLogsOptimized(hallId, reqLevel, force) {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
+  if (!userAccount) return [];
+  const client = getSbClient();
   if (!client) return [];
   const cached = hallLogsCache[hallId];
   if (!force && cached && cached.level >= reqLevel) return cached.rows;
@@ -629,7 +1241,7 @@ async function fetchHallLogsOptimized(hallId, reqLevel, force) {
   let from = 0, reachedEnd = false;
   while (from < maxRows) {
     const res = await client.from('public_unit_logs').select('*').eq('hall_id', hallId)
-      .order('play_date', { ascending: false }).order('unit_no', { ascending: true }).range(from, from + 999);
+      .order('play_date', { ascending:false }).order('unit_no', { ascending:true }).range(from, from + 999);
     if (res.error) throw res.error;
     if (!res.data || res.data.length === 0) { reachedEnd = true; break; }
     allRows.push.apply(allRows, res.data);
@@ -640,40 +1252,48 @@ async function fetchHallLogsOptimized(hallId, reqLevel, force) {
   const dedup = new Map();
   allRows.forEach(function(r) {
     const cleanDate = normDateStr(r.play_date);
-    const rowCopy = Object.assign({}, r, { play_date: cleanDate });
+    const rowCopy = Object.assign({}, r, { play_date:cleanDate });
     const k = cleanDate + '_' + r.unit_no;
     const prev = dedup.get(k);
     if (!prev || (rowCopy.total_games || 0) >= (prev.total_games || 0)) dedup.set(k, rowCopy);
   });
   const rows = Array.from(dedup.values());
-  if (rows.length > 0) hallLatestDateMap[hallId] = rows.map(function(x) { return x.play_date; }).sort().pop();
-  hallLogsCache[hallId] = { rows: rows, level: reachedEnd ? 3 : reqLevel };
+  if (rows.length > 0) {
+    hallLatestDateMap[hallId] = rows.map(function(x) { return x.play_date; }).sort().pop();
+  }
+  hallLogsCache[hallId] = { rows:rows, level:reachedEnd ? 3 : reqLevel };
   return rows;
 }
 
 async function reloadHallData(force) {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
+  if (!userAccount) return;
+  if (!dbInitialized && force) {
+    await initSupabase();
+    return;
+  }
+  const client = getSbClient();
   if (!client) return;
   const hallId = document.getElementById('anaHall').value;
   const reqLevel = getRequiredFetchLevel();
-  if (force) showToast('最新データを取得中...');
+  if (force) showToast('🔄 最新データを取得中...');
   try {
     await fetchHallLogsOptimized(hallId, reqLevel, force);
     populateHallSelects(hallId);
     markDirtyAndRender(true);
     loadHallMemo(hallId);
   } catch (e) {
-    showToast('データ取得エラー');
+    showToast('⚠️ データ取得に失敗しました');
   }
 }
 
 async function onFilterDepthChange() {
+  if (!userAccount) return;
   const hallId = document.getElementById('anaHall').value;
   const reqLevel = getRequiredFetchLevel();
   const cached = hallLogsCache[hallId];
   if (!cached || cached.level < reqLevel) {
     showToast('対象期間のデータを追加読込中...');
-    await fetchHallLogsOptimized(hallId, reqLevel, false);
+    try { await fetchHallLogsOptimized(hallId, reqLevel, false); } catch (e) {}
   }
   markDirtyAndRender(false);
 }
@@ -682,7 +1302,12 @@ function resetDayFilterToAll() {
   document.getElementById('anaDayFilter').value = 'all';
   markDirtyAndRender(true);
 }
-function markDirtyAndRender(autoScrollRight) { hmDirty = true; renderAnalyzeAll(autoScrollRight); }
+
+function markDirtyAndRender(autoScrollRight) {
+  hmDirty = true;
+  renderAnalyzeAll(autoScrollRight);
+}
+
 function setHmMode(mode, btn) {
   hmDisplayMode = mode;
   document.querySelectorAll('#hmModeBar .chip-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -701,6 +1326,9 @@ function setNextTargetMode(mode, btn) {
   markDirtyAndRender(false);
 }
 
+// =========================================================
+// ヒートマップ ＆ 狙い台スコアリング描画（{ 抜け修正済）
+// =========================================================
 function buildHallStructure(hallId, logs) {
   const unitMachine = {}, unitArea = {};
   Object.values(cachedUnitMap).forEach(function(u) {
@@ -717,13 +1345,13 @@ function buildHallStructure(hallId, logs) {
     const isIslandCorner = noL || noR;
     const isMachineCorner = !isIslandCorner && (diffL || diffR);
     const cornerLabel = noL && noR ? '単台角' : (noL ? '島先頭角' : (noR ? '島末尾角' : (diffL ? '機種先頭角' : (diffR ? '機種末尾角' : ''))));
-    unitMeta[u] = { unitNo: u, machineCode: mCode, areaNote: unitArea[u] || '', isIslandCorner: isIslandCorner, isMachineCorner: isMachineCorner, isCorner: isIslandCorner || isMachineCorner, cornerLabel: cornerLabel };
+    unitMeta[u] = { unitNo:u, machineCode:mCode, areaNote:unitArea[u] || '', isIslandCorner:isIslandCorner, isMachineCorner:isMachineCorner, isCorner:isIslandCorner || isMachineCorner, cornerLabel:cornerLabel };
   });
-  return { allUnits: allUnits, unitMeta: unitMeta };
+  return { allUnits:allUnits, unitMeta:unitMeta };
 }
 
 function evaluateCell(r, mCode) {
-  if (!r || !r.total_games || r.total_games <= 0) return { lv: 0, est: null, diff: 0, isClusterHit: false };
+  if (!r || !r.total_games || r.total_games <= 0) return { lv:0, est:null, diff:0, isClusterHit:false };
   const m = MACHINES[mCode] || MACHINES.my5;
   const est = calcPublicBayesian(mCode, r.total_games, r.big_count, r.reg_count);
   const diff = calcEstDiffCoins(mCode, r.total_games, r.big_count, r.reg_count);
@@ -739,13 +1367,12 @@ function evaluateCell(r, mCode) {
   else if (est.expectedSetting >= 2.75) lv = 3;
   else if (est.expectedSetting >= 2.05) lv = 2;
   else lv = 1;
-  return { lv: lv, est: est, diff: diff, regRate: regRate, combRate: combRate, isClusterHit: (g >= 3000) && (lv >= 5 || (lv >= 4 && regRate <= m.reg[3] * 1.03)) };
+  return { lv:lv, est:est, diff:diff, regRate:regRate, combRate:combRate, isClusterHit:(g >= 3000) && (lv >= 5 || (lv >= 4 && regRate <= m.reg[3] * 1.03)) };
 }
 
 function renderAnalyzeAll(autoScrollRight) {
-  if (!hmDirty) return;
+  if (!userAccount || !hmDirty) return;
   hmDirty = false;
-  loadCustomMachines();
 
   const hallId = document.getElementById('anaHall').value;
   const hall = GUNMA_HALLS.find(function(h) { return h.id === hallId; }) || GUNMA_HALLS[0];
@@ -787,7 +1414,7 @@ function renderAnalyzeAll(autoScrollRight) {
   const cellMap = {};
   logs.forEach(function(r) {
     const mc = (unitMeta[r.unit_no] && unitMeta[r.unit_no].machineCode) || r.machine_code || 'my5';
-    cellMap[r.play_date + '_' + r.unit_no] = Object.assign({ r: r }, evaluateCell(r, mc));
+    cellMap[r.play_date + '_' + r.unit_no] = Object.assign({ r:r }, evaluateCell(r, mc));
   });
 
   const clusterSetByDate = {}, clusterPosMap = {};
@@ -808,7 +1435,9 @@ function renderAnalyzeAll(autoScrollRight) {
       if (c && c.isClusterHit) {
         if (run.length === 0 || u === run[run.length - 1] + 1) run.push(u);
         else { flush(); run.push(u); }
-      } else flush();
+      } else {
+        flush();
+      }
     });
     flush();
   });
@@ -831,41 +1460,44 @@ function renderAnalyzeAll(autoScrollRight) {
     });
 
     const last = cellMap[latestDate + '_' + u], leftLast = cellMap[latestDate + '_' + (u - 1)], rightLast = cellMap[latestDate + '_' + (u + 1)];
-    let score = 0; const badges = [], reasons = [];
+    let score = 0;
+    const badges = [], reasons = [];
 
     if (meta.isCorner && (highDays >= 1 || (sumG >= 8000 && (sumG / Math.max(1, sumR)) <= m.reg[3] * 1.12))) {
       score += (meta.isIslandCorner ? 20 : 16) + (highDays >= 2 ? 10 : 0);
-      badges.push({ cls: 'kado', txt: meta.isIslandCorner ? '島角' : '機種角' });
+      badges.push({ cls:'kado', txt:meta.isIslandCorner ? '島角' : '機種角' });
       reasons.push(meta.cornerLabel + '(高設' + highDays + '回)');
     }
     const leftHot = leftLast && leftLast.r.total_games >= 4000 && (leftLast.lv >= 5 || leftLast.diff >= 1800);
     const rightHot = rightLast && rightLast.r.total_games >= 4000 && (rightLast.lv >= 5 || rightLast.diff >= 1800);
     if ((leftHot || rightHot) && (!last || last.diff <= 500 || last.r.total_games < 3800)) {
       score += nextTargetMode === 'normal' ? 30 : (nextTargetMode === 'weekend' ? 24 : 18);
-      badges.push({ cls: 'slide', txt: '隣スライド' });
+      badges.push({ cls:'slide', txt:'隣スライド' });
       reasons.push('直近好調#' + (leftHot ? u - 1 : u + 1) + 'の隣');
     }
     const lastUnder = last && last.r.total_games >= 2600 && last.regRate <= m.reg[3] * 1.03 && last.diff <= 350;
     const cumUnder = sumG >= 12000 && (sumG / Math.max(1, sumR)) <= m.reg[3] * 1.06 && sumDiff <= 200;
     if (lastUnder || cumUnder) {
       score += lastUnder ? 27 : 21;
-      badges.push({ cls: 'kesson', txt: 'BIG欠損/不発' });
+      badges.push({ cls:'kesson', txt:'BIG欠損/不発' });
       reasons.push(lastUnder ? ('直近RB 1/' + Math.round(last.regRate) + 'で差枚不発') : '期間RB優秀も差枚欠損');
     }
     if (evHighDays >= 1 && (!last || last.diff < 0 || last.lv <= 2) && nextTargetMode !== 'normal') {
       score += 24 + Math.min(12, evHighDays * 5);
-      badges.push({ cls: 'modoshi', txt: '特定日戻し' });
+      badges.push({ cls:'modoshi', txt:'特定日戻し' });
       reasons.push('特定日実績(' + evHighDays + '回)＋直近凹み');
     }
     if (last && last.lv >= 5 && last.r.total_games >= 1600 && last.r.total_games <= 4300) {
-      score += 20; badges.push({ cls: 'sue', txt: '余力据え候補' }); reasons.push('直近' + last.r.total_games + 'G高設定域');
+      score += 20;
+      badges.push({ cls:'sue', txt:'余力据え候補' });
+      reasons.push('直近' + last.r.total_games + 'G高設定域');
     }
     if (clusterDays >= 2) {
       score += nextTargetMode === 'event' ? 20 : 12;
-      badges.push({ cls: 'katamari', txt: '塊起点(' + clusterDays + ')' });
+      badges.push({ cls:'katamari', txt:'塊起点(' + clusterDays + ')' });
       reasons.push('並び塊に' + clusterDays + '回絡む区画');
     }
-    targetMap[u] = { unitNo: u, meta: meta, machineName: m.short, score: score, badges: badges, reasons: reasons, highDays: highDays };
+    targetMap[u] = { unitNo:u, meta:meta, machineName:m.short, score:score, badges:badges, reasons:reasons, highDays:highDays, cumRb:sumR > 0 ? Math.round(sumG / sumR) : null, last:last };
   });
 
   let dispDates = allDatesAsc.filter(function(dt) {
@@ -884,7 +1516,7 @@ function renderAnalyzeAll(autoScrollRight) {
   document.getElementById('hmTitleLabel').textContent = '📊 ' + hall.name + '（' + dispUnits.length + '台 × ' + dispDates.length + '日）';
 
   if (dispDates.length === 0) {
-    wrap.innerHTML = '<div style="padding:22px;text-align:center;color:var(--muted);">全' + allDatesAsc.length + '営業日分のデータがありますが、現在の曜日・特定日フィルタに一致する日付がありません。<br><button type="button" class="chip-btn active" style="margin-top:8px;" onclick="resetDayFilterToAll()">全日程表示に戻す</button></div>';
+    wrap.innerHTML = '<div style="padding:22px;text-align:center;color:var(--muted);">この店舗には全' + allDatesAsc.length + '営業日分のデータがありますが、現在の曜日・特定日フィルタに一致する日付がありません。<br><button type="button" class="chip-btn active" style="margin-top:8px;" onclick="resetDayFilterToAll()">全日程表示に戻す</button></div>';
   } else {
     let thead = '<thead><tr><th class="sticky-col">台番 / 位置</th>';
     dispDates.forEach(function(dt) {
@@ -951,18 +1583,22 @@ function renderAnalyzeAll(autoScrollRight) {
       '<span class="pill" style="color:#fcd34d;">注目度 ' + t.score + '</span></div>' +
       '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px;">' + t.badges.map(function(b) { return '<span class="pill ' + b.cls + '">' + b.txt + '</span>'; }).join('') + '</div>' +
       '<div style="font-size:11px;">' + escHtml(t.reasons.join(' ／ ')) + '</div></div>';
-  }).join('') || '<div style="color:var(--muted);font-size:12px;">候補台がありません。</div>';
+  }).join('') || '<div style="color:var(--muted);font-size:12px;">条件に該当する候補台がありません。</div>';
 }
 
+// =========================================================
+// 台番カルテモーダル ＆ トラッカー転送
+// =========================================================
 function openUnitModal(hallId, unitNo, selectedDate) {
+  if (!userAccount) return;
   const hall = GUNMA_HALLS.find(function(h) { return h.id === hallId; }) || GUNMA_HALLS[0];
   const allLogs = (hallLogsCache[hallId] && hallLogsCache[hallId].rows) || [];
   const logs = allLogs.filter(function(r) { return r.unit_no === unitNo; }).sort(function(a, b) { return b.play_date.localeCompare(a.play_date); });
   const unitMeta = buildHallStructure(hallId, allLogs).unitMeta;
-  const meta = unitMeta[unitNo] || { machineCode: 'my5', cornerLabel: '' };
+  const meta = unitMeta[unitNo] || { machineCode:'my5', cornerLabel:'' };
   const m = MACHINES[meta.machineCode] || MACHINES.my5;
 
-  modalContext = { hallId: hallId, unitNo: unitNo, machineCode: meta.machineCode, selectedDate: selectedDate };
+  modalContext = { hallId:hallId, unitNo:unitNo, machineCode:meta.machineCode, selectedDate:selectedDate };
   document.getElementById('modalUnitTitle').textContent = hall.name + ' #' + unitNo + ' (' + m.name + ')';
   document.getElementById('modalUnitBadges').innerHTML =
     (meta.cornerLabel ? '<span class="pill kado">' + escHtml(meta.cornerLabel) + '</span>' : '') +
@@ -970,7 +1606,7 @@ function openUnitModal(hallId, unitNo, selectedDate) {
   document.getElementById('modalUnitMemoInput').value = getUnitLocalMemo(hallId, unitNo);
 
   const selRow = logs.find(function(r) { return r.play_date === selectedDate; }) || logs[0];
-  document.getElementById('btnTransferMid').textContent = selRow ? ('🔄 ' + selRow.play_date.slice(5) + '(' + selRow.total_games + 'G)で途中打ち') : '🔄 途中打ちでトラッカーへ';
+  document.getElementById('btnTransferMid').textContent = selRow ? ('🔄 ' + selRow.play_date.slice(5) + '(' + selRow.total_games + 'G)で途中打ち') : '🔄 途中打ちで実戦へ';
 
   let sumG = 0, sumB = 0, sumR = 0, sumDiff = 0;
   logs.forEach(function(r) { sumG += r.total_games; sumB += r.big_count; sumR += r.reg_count; sumDiff += calcEstDiffCoins(meta.machineCode, r.total_games, r.big_count, r.reg_count); });
@@ -1001,65 +1637,74 @@ async function transferToTracker(mode) {
   const hallId = modalContext.hallId, unitNo = modalContext.unitNo, machineCode = modalContext.machineCode, selectedDate = modalContext.selectedDate;
   const typedMemo = document.getElementById('modalUnitMemoInput').value.trim();
   setUnitLocalMemo(hallId, unitNo, typedMemo);
+  syncSharedStorageKeys();
 
   const logs = (hallLogsCache[hallId] && hallLogsCache[hallId].rows) || [];
   const row = logs.find(function(r) { return r.unit_no === unitNo && r.play_date === selectedDate; }) ||
     logs.filter(function(r) { return r.unit_no === unitNo; }).sort(function(a, b) { return b.play_date.localeCompare(a.play_date); })[0];
 
   const payload = {
-    jug_transfer: true, ts: Date.now(), hallId: hallId, unitNo: unitNo, machineCode: machineCode, mode: mode,
-    startG: mode === 'mid' && row ? row.total_games : 0,
-    startBig: mode === 'mid' && row ? row.big_count : 0,
-    startReg: mode === 'mid' && row ? row.reg_count : 0,
-    unitMemo: typedMemo
+    jug_transfer:true, ts:Date.now(), hallId:hallId, unitNo:unitNo, machineCode:machineCode, mode:mode,
+    startG:mode === 'mid' && row ? row.total_games : 0,
+    startBig:mode === 'mid' && row ? row.big_count : 0,
+    startReg:mode === 'mid' && row ? row.reg_count : 0,
+    unitMemo:typedMemo
   };
-  try { localStorage.setItem('jug_transfer_payload', JSON.stringify(payload)); } catch (e) {}
-  try { await navigator.clipboard.writeText(JSON.stringify(payload)); } catch (e) {}
+  const jsonStr = JSON.stringify(payload);
+  safeSet('jug_transfer_payload', jsonStr);
 
   const proto = window.location.protocol;
   if (proto === 'content:' || proto === 'blob:' || proto === 'data:') {
-    showToast('📋 引き継ぎコードをコピーしました（トラッカーの「📥 引継」をタップ）');
+    await copyTextSafe(jsonStr, '引き継ぎコードをコピー');
+    showToast('📋 トラッカーの「📥 引継」をタップしてください');
     return;
   }
-  const qs = '?hall=' + encodeURIComponent(hallId) + '&unit=' + unitNo + '&machine=' + machineCode + '&mode=' + mode + '&g=' + payload.startG + '&b=' + payload.startBig + '&r=' + payload.startReg + '&memo=' + encodeURIComponent(typedMemo);
+
+  try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(jsonStr); } catch (e) {}
+  let qs = '?hall=' + encodeURIComponent(hallId) + '&unit=' + unitNo + '&machine=' + machineCode + '&mode=' + mode + '&g=' + payload.startG + '&b=' + payload.startBig + '&r=' + payload.startReg + '&memo=' + encodeURIComponent(typedMemo);
+  if (userAccount) {
+    qs += '&acc=' + encodeURIComponent(getRecoveryCode()) + '&name=' + encodeURIComponent(userAccount.name);
+    const pass = getTeamPassphrase();
+    if (pass) qs += '&pass=' + encodeURIComponent(pass);
+  }
   window.location.href = 'tracker.html' + qs;
 }
 
+// =========================================================
+// 店舗メモ保存（グループ設定時は共有、個人のみモード時は個人分離）
+// =========================================================
 async function loadHallMemo(hallId) {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
+  if (!userAccount) return;
+  updateMemoScopeLabel();
+  const client = getSbClient();
   if (!client) return;
-  const res = await client.from('hall_memos').select('memo_text').eq('group_code', getGroupCode()).eq('hall_id', hallId).maybeSingle();
-  document.getElementById('hallGroupMemo').value = (res.data && res.data.memo_text) ? res.data.memo_text : '';
-}
-async function saveHallMemo() {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
-  if (!client) return alert('DB未接続です');
-  const hallId = document.getElementById('anaHall').value;
-  const res = await client.from('hall_memos').upsert({
-    group_code: getGroupCode(), hall_id: hallId, memo_text: document.getElementById('hallGroupMemo').value, updated_at: new Date().toISOString()
-  }, { onConflict: 'group_code,hall_id' });
-  if (res.error) return alert(res.error.message);
-  showToast('🔒 店舗メモを保存しました');
-}
-
-function saveDbConfig() {
+  const scopeCode = getActiveMemoScopeCode();
   try {
-    localStorage.setItem('jug_sb_url', document.getElementById('cfgUrl').value.trim() || DEFAULT_SB_URL);
-    localStorage.setItem('jug_sb_key', document.getElementById('cfgKey').value.trim() || DEFAULT_SB_KEY);
-    localStorage.setItem('jug_group_code', document.getElementById('cfgGroup').value.trim() || DEFAULT_GROUP_CODE);
+    const res = await client.from('hall_memos').select('memo_text').eq('group_code', scopeCode).eq('hall_id', hallId).maybeSingle();
+    document.getElementById('hallGroupMemo').value = (res.data && res.data.memo_text) ? res.data.memo_text : '';
   } catch (e) {}
-  hallLogsCache = {};
-  showToast('接続設定を保存しました');
-  initSupabase();
-}
-function resetDefaultConnection() {
-  try { localStorage.setItem('jug_sb_url', DEFAULT_SB_URL); localStorage.setItem('jug_sb_key', DEFAULT_SB_KEY); } catch (e) {}
-  document.getElementById('cfgUrl').value = DEFAULT_SB_URL;
-  document.getElementById('cfgKey').value = DEFAULT_SB_KEY;
-  sbClient = null; sbClientSig = ''; hallLogsCache = {};
-  initSupabase();
 }
 
+async function saveHallMemo() {
+  if (!userAccount) return;
+  const client = getSbClient();
+  if (!client) return uiAlert('通信エラー', 'クラウドに接続できません。電波状況を確認してください。');
+  const hallId = document.getElementById('anaHall').value;
+  const scopeCode = getActiveMemoScopeCode();
+  try {
+    const res = await client.from('hall_memos').upsert({
+      group_code:scopeCode, hall_id:hallId, memo_text:document.getElementById('hallGroupMemo').value, updated_at:new Date().toISOString()
+    }, { onConflict:'group_code,hall_id' });
+    if (res.error) throw res.error;
+    showToast(getTeamPassphrase() ? '🔒 グループ共有メモを保存しました' : '🔒 個人専用メモを保存しました');
+  } catch (e) {
+    uiAlert('保存エラー', escHtml(e.message || '通信失敗'));
+  }
+}
+
+// =========================================================
+// 管理者モード ＆ 公開データ・台番マスタ更新（LINE対応モーダル版）
+// =========================================================
 function applyAdminUIState() {
   isAdmin = getAdminSecret().length > 0;
   document.getElementById('bottomNav').classList.toggle('admin-mode', isAdmin);
@@ -1068,42 +1713,53 @@ function applyAdminUIState() {
   btn.textContent = isAdmin ? '管理者モードを解除' : '管理者モードを有効化';
   btn.className = isAdmin ? 'btn btn-sub' : 'btn btn-danger';
 }
+
 function toggleAdminMode() {
   if (isAdmin) {
-    try { localStorage.removeItem('jug_admin_secret'); sessionStorage.removeItem('jug_admin_secret'); } catch (e) {}
-    document.getElementById('adminSecretInput').value = ''; applyAdminUIState();
-    switchTab('analyze', document.querySelector('.nav-item[data-tab="analyze"]')); return;
+    safeRemove('jug_admin_secret');
+    try { sessionStorage.removeItem('jug_admin_secret'); } catch (e) {}
+    document.getElementById('adminSecretInput').value = '';
+    applyAdminUIState();
+    switchTab('analyze', document.querySelector('.nav-item[data-tab="analyze"]'));
+    showToast('管理者モードを解除しました');
+    return;
   }
   const val = document.getElementById('adminSecretInput').value.trim();
-  if (!val) return alert('管理者キーを入力してください');
-  try { localStorage.setItem('jug_admin_secret', val); sessionStorage.setItem('jug_admin_secret', val); } catch (e) {}
-  applyAdminUIState(); showToast('🛡️ 管理者モード有効');
+  if (!val) return showToast('⚠️ 管理者キーを入力してください');
+  safeSet('jug_admin_secret', val);
+  try { sessionStorage.setItem('jug_admin_secret', val); } catch (e) {}
+  applyAdminUIState();
+  showToast('🛡️ 管理者モードを有効化しました');
 }
 
 function autoFillPublicMachine() {
   const mapped = cachedUnitMap[document.getElementById('pubHall').value + ':' + parseInt(document.getElementById('pubUnitNo').value, 10)];
   if (mapped && MACHINES[mapped.machine_code]) document.getElementById('pubMachine').value = mapped.machine_code;
 }
+
 async function saveSinglePublicLog() {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
-  if (!client) return alert('DB未接続です');
+  const client = getSbClient();
+  if (!client) return uiAlert('通信エラー', 'クラウドに接続できません。');
+  const secret = getAdminSecret();
   const hallId = document.getElementById('pubHall').value, playDate = document.getElementById('pubDate').value;
   const unitNo = parseInt(document.getElementById('pubUnitNo').value, 10), mCode = document.getElementById('pubMachine').value;
   const totalG = parseInt(document.getElementById('pubTotalG').value, 10) || 0, big = parseInt(document.getElementById('pubBig').value, 10) || 0, reg = parseInt(document.getElementById('pubReg').value, 10) || 0;
-  if (!unitNo || !playDate) return alert('台番号と営業日を入力してください');
+  if (!unitNo || !playDate) return showToast('⚠️ 台番号と営業日を入力してください');
   const est = calcPublicBayesian(mCode, totalG, big, reg);
   const res = await client.rpc('admin_upsert_public_logs', {
-    p_admin_secret: getAdminSecret(),
-    p_rows: [{ group_code: 'OFFICIAL', play_date: playDate, hall_id: hallId, unit_no: unitNo, machine_code: mCode, total_games: totalG, big_count: big, reg_count: reg, est_setting: est.best, high_prob: est.highProb }]
+    p_admin_secret:secret,
+    p_rows:[{ group_code:'OFFICIAL', play_date:playDate, hall_id:hallId, unit_no:unitNo, machine_code:mCode, total_games:totalG, big_count:big, reg_count:reg, est_setting:est.best, high_prob:est.highProb }]
   });
-  if (res.error) return alert('登録エラー: ' + res.error.message);
+  if (res.error) return uiAlert('登録エラー', escHtml(res.error.message));
   delete hallLogsCache[hallId];
   if (document.getElementById('anaHall').value === hallId) await reloadHallData(true);
   showToast('✅ #' + unitNo + ' を登録しました');
 }
+
 async function saveBulkPublicLogs() {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
-  if (!client) return alert('DB未接続です');
+  const client = getSbClient();
+  if (!client) return uiAlert('通信エラー', 'クラウドに接続できません。');
+  const secret = getAdminSecret();
   const hallId = document.getElementById('pubHall').value, playDate = document.getElementById('pubDate').value, defM = document.getElementById('pubMachine').value;
   const rowMap = new Map();
   const lines = document.getElementById('bulkCsvInput').value.trim().split('\n');
@@ -1117,28 +1773,29 @@ async function saveBulkPublicLogs() {
     const mapped = cachedUnitMap[hallId + ':' + unitNo];
     const mCode = (mapped && MACHINES[mapped.machine_code]) ? mapped.machine_code : defM;
     const est = calcPublicBayesian(mCode, totalG, big, reg);
-    rowMap.set(unitNo, { group_code: 'OFFICIAL', play_date: playDate, hall_id: hallId, unit_no: unitNo, machine_code: mCode, total_games: totalG, big_count: big, reg_count: reg, est_setting: est.best, high_prob: est.highProb });
+    rowMap.set(unitNo, { group_code:'OFFICIAL', play_date:playDate, hall_id:hallId, unit_no:unitNo, machine_code:mCode, total_games:totalG, big_count:big, reg_count:reg, est_setting:est.best, high_prob:est.highProb });
   }
   const rows = Array.from(rowMap.values());
-  if (rows.length === 0) return alert('有効な行がありません');
-  const res = await client.rpc('admin_upsert_public_logs', { p_admin_secret: getAdminSecret(), p_rows: rows });
-  if (res.error) return alert('一括登録エラー: ' + res.error.message);
+  if (rows.length === 0) return showToast('⚠️ 有効なCSVデータがありません');
+  const res = await client.rpc('admin_upsert_public_logs', { p_admin_secret:secret, p_rows:rows });
+  if (res.error) return uiAlert('一括登録エラー', escHtml(res.error.message));
   document.getElementById('bulkCsvInput').value = '';
   delete hallLogsCache[hallId];
   if (document.getElementById('anaHall').value === hallId) await reloadHallData(true);
   showToast('⚡ ' + rows.length + '台分を登録しました');
 }
+
 async function adminUpdateUnitMap() {
-  const client = getOrCreateSbClient(getSbUrl(), getSbKey());
-  if (!client) return alert('DB未接続です');
+  const client = getSbClient();
+  if (!client) return uiAlert('通信エラー', 'クラウドに接続できません。');
   const sU = parseInt(document.getElementById('adminStartUnit').value, 10), eU = parseInt(document.getElementById('adminEndUnit').value, 10);
-  if (isNaN(sU) || isNaN(eU) || sU > eU) return alert('開始・終了台番を確認してください');
+  if (isNaN(sU) || isNaN(eU) || sU > eU) return showToast('⚠️ 開始・終了台番を確認してください');
   const res = await client.rpc('admin_upsert_unit_map', {
-    p_admin_secret: getAdminSecret(), p_hall_id: document.getElementById('adminHallSelect').value,
-    p_start_unit: sU, p_end_unit: eU, p_machine_code: document.getElementById('adminMachineSelect').value,
-    p_area_note: document.getElementById('adminAreaNote').value.trim()
+    p_admin_secret:getAdminSecret(), p_hall_id:document.getElementById('adminHallSelect').value,
+    p_start_unit:sU, p_end_unit:eU, p_machine_code:document.getElementById('adminMachineSelect').value,
+    p_area_note:document.getElementById('adminAreaNote').value.trim()
   });
-  if (res.error) return alert('マスタ更新エラー: ' + res.error.message);
+  if (res.error) return uiAlert('マスタ更新エラー', escHtml(res.error.message));
   showToast('🛡️ 台番マスタを更新しました');
   await initSupabase();
 }
@@ -1149,20 +1806,27 @@ function switchTab(tab, btn) {
   document.getElementById('tab-' + tab).classList.add('active');
   if (btn) btn.classList.add('active');
   if (tab === 'analyze') renderAnalyzeAll(false);
+  if (tab === 'settings') renderSettingsTabAll();
 }
 
 window.addEventListener('DOMContentLoaded', function() {
-  loadCustomMachines();
-  populateHallSelects(readCfg('jug_ana_last_hall', 'maruhan_ota_shindocho'));
+  Array.from(document.body.childNodes).forEach(function(n) {
+    if (n.nodeType === 3 && /[\uEC02\uEC03`]/.test(n.nodeValue)) n.nodeValue = '';
+  });
+  loadUserAccount();
+  populateHallSelects(safeGet('jug_ana_last_hall', 'maruhan_ota_shindocho'));
+
   const machOpts = Object.entries(MACHINES).map(function(p) { return '<option value="' + p[0] + '">' + escHtml(p[1].name) + '</option>'; }).join('');
   ['pubMachine', 'adminMachineSelect'].forEach(function(id) { document.getElementById(id).innerHTML = machOpts; });
   document.getElementById('anaMachine').innerHTML = '<option value="ALL">全機種・島通し表示</option>' + machOpts;
+
   document.getElementById('pubDate').value = getJstDateStr();
-  document.getElementById('cfgUrl').value = getSbUrl();
-  document.getElementById('cfgKey').value = getSbKey();
-  document.getElementById('cfgGroup').value = getGroupCode();
   applyAdminUIState();
-  initSupabase();
+  updateAuthAndGateUI();
+
+  if (userAccount) {
+    initSupabase();
+  }
 });
 </script>
 </body>
